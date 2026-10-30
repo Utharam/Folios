@@ -255,6 +255,17 @@ export default defineConfig(({ mode }) => {
         alias: {
           '@': path.resolve(__dirname, 'src/renderer'),
           '@shared': path.resolve(__dirname, 'src/shared'),
+          // In web builds the vite-plugin-pwa plugin provides the real virtual
+          // module; in desktop/mobile builds PwaUpdateToast must still resolve,
+          // so alias it to a no-op stand-in (the toast never fires off-web).
+          ...(isWeb
+            ? {}
+            : {
+                'virtual:pwa-register/react': path.resolve(
+                  __dirname,
+                  'src/renderer/components/pwa/pwa-register-noop.ts'
+                ),
+              }),
         },
       },
       plugins: [

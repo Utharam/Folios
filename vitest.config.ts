@@ -63,10 +63,10 @@ export default defineConfig(({ mode }) => {
         '@': path.resolve(__dirname, './src/renderer'),
         src: path.resolve(__dirname, './src'),
         '@shared': path.resolve(__dirname, 'src/shared'),
-        // The PWA virtual module only exists under the vite-plugin-pwa plugin, which runs
-        // only in the web production build; tests alias it to the plugin's noop dev client
-        // (unit suites mock it anyway, but the transform still needs a resolvable id).
-        'virtual:pwa-register/react': path.resolve(__dirname, 'node_modules/vite-plugin-pwa/dist/client/dev/react.js'),
+        // The PWA virtual module only exists under the vite-plugin-pwa plugin, which
+        // runs only in web builds; tests alias it to the same no-op the desktop/mobile
+        // electron-vite builds use (unit suites mock the API anyway).
+        'virtual:pwa-register/react': path.resolve(__dirname, './src/renderer/components/pwa/pwa-register-noop.ts'),
       },
       // Vite defaults plus `.cjs`, so vendored CommonJS modules (e.g. src/main/mcp/shell-env.cjs)
       // resolve from extensionless imports the same way they do in the electron-vite build.

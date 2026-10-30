@@ -5,10 +5,16 @@ import PwaUpdateToast from './PwaUpdateToast'
 
 // vi.mock factories are hoisted above top-level declarations, so the mocks must
 // be created with vi.hoisted to be referenceable inside the factory.
-const { updateServiceWorker, toast } = vi.hoisted(() => ({
-  updateServiceWorker: vi.fn(),
-  toast: vi.fn(),
-}))
+const { updateServiceWorker, toast } = vi.hoisted(() => {
+  // A full sonner surface: the production component calls toast.dismiss to clear
+  // stale prompts, so the mock must expose it instead of only the callable toast.
+  const dismiss = vi.fn()
+  const toast = Object.assign(
+    vi.fn((...args: unknown[]) => String(args.length)),
+    { dismiss }
+  )
+  return { updateServiceWorker: vi.fn(), toast }
+})
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: () => ({

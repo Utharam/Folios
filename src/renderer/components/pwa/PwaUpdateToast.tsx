@@ -3,9 +3,7 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 
 const dismissToast = (id: string | number) => {
-  if (typeof toast.dismiss === 'function') {
-    toast.dismiss(id)
-  }
+  toast.dismiss(id)
 }
 
 /**
