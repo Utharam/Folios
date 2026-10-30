@@ -641,7 +641,7 @@ When you create a Git commit that includes code changes, append this exact trail
   const memoryScope = options.memoryScope ?? { type: 'global' as const }
   const memoryToolsEnabled =
     options.memoryEnabled ?? (memoryScope.type === 'copilot' || globalSettingsForTools.memoryEnabled !== false)
-  if (memoryToolsEnabled && (options.pausedMemoryContext || modelSupportsAgentTools)) {
+  if (options.pausedMemoryContext || (memoryToolsEnabled && modelSupportsAgentTools)) {
     const memoryToolSet = options.pausedMemoryContext
       ? buildPausedAgentMemoryTools({
           ...options.pausedMemoryContext,

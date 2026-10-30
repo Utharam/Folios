@@ -2092,6 +2092,47 @@ describe('chat mode memories', () => {
     await storageMock.setItemNow('agent-memories', [])
   })
 
+  test('Unsorted ignores a hidden copilot owner and keeps using global memories', async () => {
+    await enableCopilotMemory({ id: UNSORTED_ROOM_ID, name: 'Unsorted' })
+    await storageMock.setItemNow('copilot-memories', {
+      [UNSORTED_ROOM_ID]: [{ id: 'hidden-1', content: 'Hidden owner fact', createdAt: 1700000000000 }],
+    })
+    await storageMock.setItemNow('agent-memories', [
+      { id: 'gm1', content: 'Global-only fact', createdAt: 1700000000000 },
+    ])
+    const prepared = await chatPrepare(
+      { provider: ModelProviderEnum.ChatboxAI, modelId: 'test-model' } as SessionSettings,
+      [userMessage],
+      {},
+      createSession(UNSORTED_ROOM_ID),
+      'off',
+      { memoryEnabled: true } as Settings
+    )
+
+    const serialized = JSON.stringify(prepared.coreMessages)
+    expect(serialized).toContain('[gm1] Global-only fact')
+    expect(serialized).not.toContain('Hidden owner fact')
+    expect(prepared.memoryToolContext).toEqual({ version: 1, enabled: true, scope: { type: 'global' } })
+
+    const execute = prepared.tools.save_memory?.execute
+    if (!execute) throw new Error('Missing save_memory tool')
+    await execute(
+      { content: 'Unsorted global write' },
+      { toolCallId: 'unsorted-save', messages: [], context: undefined }
+    )
+    const globalMemories = (await storageMock.getItem('agent-memories', [])) as Array<{ content: string }>
+    expect(globalMemories.map((entry) => entry.content)).toContain('Unsorted global write')
+    const hiddenMemories = (await storageMock.getItem('copilot-memories', {})) as Record<
+      string,
+      Array<{ content: string }>
+    >
+    expect(hiddenMemories[UNSORTED_ROOM_ID]?.map((entry) => entry.content) ?? []).not.toContain('Unsorted global write')
+
+    await disableCopilotMemory(UNSORTED_ROOM_ID)
+    await storageMock.setItemNow('copilot-memories', {})
+    await storageMock.setItemNow('agent-memories', [])
+  })
+
   test('drops global memories from a regular room snapshot after a copilot memory round trip', async () => {
     const copilotId = 'cp-memory-round-trip'
     await enableCopilotMemory({ id: copilotId, name: 'Tutor' })

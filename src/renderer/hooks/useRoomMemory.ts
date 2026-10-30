@@ -1,5 +1,5 @@
 import { UNSORTED_ROOM_ID } from '@shared/folios'
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { listCopilotMemories, listMemories } from '@/stores/agentPersonaStore'
 
 async function countRoomMemories(roomId: string): Promise<number> {
@@ -10,13 +10,16 @@ async function countRoomMemories(roomId: string): Promise<number> {
 /** Count the memories a room owns; Unsorted counts the shared global list. */
 export function useRoomMemory(roomId: string) {
   const [count, setCount] = useState(0)
+  const requestIdRef = useRef(0)
 
   const refresh = useCallback(async () => {
+    const requestId = ++requestIdRef.current
     try {
-      setCount(await countRoomMemories(roomId))
+      const nextCount = await countRoomMemories(roomId)
+      if (requestId === requestIdRef.current) setCount(nextCount)
     } catch (error) {
       console.error('useRoomMemory: failed to count room memories', error)
-      setCount(0)
+      if (requestId === requestIdRef.current) setCount(0)
     }
   }, [roomId])
 

@@ -440,6 +440,28 @@ describe('buildToolsForSession', () => {
     expect(nextGeneration.tools.delete_memory).toBeUndefined()
   })
 
+  test('paused memory resumes from its captured context when the current room has memory off', async () => {
+    const targetMessage = pausedMemoryMessage([
+      { id: 'paused-save', context: { version: 1, enabled: true, scope: { type: 'global' } } },
+    ])
+    const { tools } = await buildToolsForSession(createMockModel({ isSupportToolUse: () => false }), {
+      webBrowsing: false,
+      messages: [],
+      agentMode: 'off',
+      globalSettings: { memoryEnabled: false, language: 'en' },
+      memoryScope: { type: 'global' },
+      memoryEnabled: false,
+      pausedMemoryContext: { targetMessage },
+    })
+
+    await expect(
+      executeMemoryTool(tools, 'save_memory', 'paused-save', { content: 'Resumed fact' })
+    ).resolves.toMatchObject({
+      message: expect.any(String),
+    })
+    expect((await rendererMemoryService.listMemories()).map((entry) => entry.content)).toEqual(['Resumed fact'])
+  })
+
   test('each call in an appended message retains its own global or Copilot destination', async () => {
     await rendererMemoryService.enableCopilotMemory({ id: 'cp-mixed', name: 'Tutor' })
     const selection = await rendererMemoryService.getCopilotMemorySelection('cp-mixed')

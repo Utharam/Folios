@@ -10,7 +10,6 @@ import { buildContext } from '@shared/context'
 import { workModelDisclosure } from '@shared/mobile-work/model-disclosure'
 import type { Message, SessionPromptContextSnapshot, SessionSettings } from '@shared/types'
 import type { ModelDependencies } from '@shared/types/adapters'
-import { combineMemoryStateTokens } from '@shared/types/agent-persona'
 import {
   trackAgentModePauseAction,
   trackAgentModeSuggested,
@@ -30,8 +29,8 @@ import platform from '@/platform'
 import { createSandboxProvider } from '@/sandbox'
 import { settingsService } from '@/settings-runtime'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
-import { getCopilotMemorySelection } from '@/stores/copilotStore'
 import { markFirstSuccessfulChatCompleted } from '@/stores/firstSuccessfulChat'
+import { snapshotMatchesLiveSessionMemory } from '@/stores/roomMemory'
 import { prepareAgentGenerationHarness, refreshSessionAttachmentStatuses } from '@/stores/session/agent-harness'
 import {
   getSessionAgentModeEntry,
@@ -47,7 +46,6 @@ import {
   splitStreamingMessage,
   updateStreamingCache,
 } from '@/stores/session/messages'
-import { sessionPromptContextSnapshotMatchesMemoryState } from '@/stores/session/prompt-context-snapshot'
 import { getSessionSettings } from '@/stores/session/session-settings'
 import { registerSteeringConsumer } from '@/stores/session/steering'
 import { buildToolsForSession } from '@/stores/session/tools-builder'
@@ -233,21 +231,9 @@ const dependencies: GenerationServiceDependencies<ModelDependencies> = {
         // late capture. Re-check the live memory state as well: an older
         // generation may finish loading after the user changes the source.
         if (request.signal.aborted) return
-        void getCopilotMemorySelection(request.session.copilotId)
-          .then((memorySelection) => {
-            if (request.signal.aborted) return
-            const liveGlobalSettings = settingsService.getSettings()
-            const memoryScope = memorySelection.scope
-            const memoryEnabled = memoryScope.type === 'copilot' || liveGlobalSettings.memoryEnabled !== false
-            const memoryStateToken = combineMemoryStateTokens(
-              memorySelection.memoryStateToken,
-              memoryScope.type === 'global' ? liveGlobalSettings.memoryStateToken : ''
-            )
-            if (
-              !sessionPromptContextSnapshotMatchesMemoryState(snapshot, memoryScope, memoryEnabled, memoryStateToken)
-            ) {
-              return
-            }
+        void snapshotMatchesLiveSessionMemory(request.session.copilotId, snapshot, () => settingsService.getSettings())
+          .then((matches) => {
+            if (request.signal.aborted || !matches) return
             persistSessionPromptContextSnapshotGuarded(
               request.session.id,
               snapshot,

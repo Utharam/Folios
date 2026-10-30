@@ -1,5 +1,6 @@
 import NiceModal, { useModal } from '@ebay/nice-modal-react'
 import { Avatar, Button, FileButton, Flex, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core'
+import { UNSORTED_ROOM_ID } from '@shared/folios'
 import { COPILOT_PROMPT_MAX_CHARS, type CopilotDetail } from '@shared/types'
 import { IconMessageCircle2Filled, IconPhoto, IconUpload } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
@@ -33,6 +34,7 @@ const CopilotSettingsModal = NiceModal.create(
     const [errors, setErrors] = useState<Record<string, string>>({})
     const { readEnabled: readCopilotMemoryEnabled, setEnabled: setCopilotMemory } = useCopilotMemory()
     const [memoryEnabled, setMemoryEnabled] = useState<boolean>()
+    const isUnsortedRoom = formData?.id === UNSORTED_ROOM_ID
 
     useEffect(() => {
       if (!modal.visible) return
@@ -40,12 +42,17 @@ const CopilotSettingsModal = NiceModal.create(
       let active = true
       if (copilot) {
         setFormData({ ...copilot })
-        setMemoryEnabled(undefined)
-        readCopilotMemoryEnabled(copilot.id)
-          .then((enabled) => {
-            if (active) setMemoryEnabled(enabled)
-          })
-          .catch((error) => console.error('CopilotSettingsModal: failed to load memory ownership', error))
+        if (copilot.id === UNSORTED_ROOM_ID) {
+          // Unsorted has no room memory of its own; it always follows global memory.
+          setMemoryEnabled(false)
+        } else {
+          setMemoryEnabled(undefined)
+          readCopilotMemoryEnabled(copilot.id)
+            .then((enabled) => {
+              if (active) setMemoryEnabled(enabled)
+            })
+            .catch((error) => console.error('CopilotSettingsModal: failed to load memory ownership', error))
+        }
       } else {
         setFormData({
           id: uuidv4(),
@@ -143,7 +150,7 @@ const CopilotSettingsModal = NiceModal.create(
       }
 
       onSave(trimmedData)
-      setCopilotMemory({ id: trimmedData.id, name: trimmedData.name }, memoryEnabled)
+      if (!isUnsortedRoom) setCopilotMemory({ id: trimmedData.id, name: trimmedData.name }, memoryEnabled)
       trackingEvent(mode === 'edit' ? 'edit_copilot' : 'create_copilot', { event_category: 'user' })
       modal.resolve(trimmedData)
       modal.hide()
@@ -331,22 +338,33 @@ const CopilotSettingsModal = NiceModal.create(
 
           {/* Memory */}
           <Stack gap="xs">
-            <Flex justify="space-between" align="center" gap="md" wrap="nowrap">
-              <Stack gap={2} className="min-w-0">
+            {isUnsortedRoom ? (
+              <Stack gap={2}>
                 <Text size="sm" fw={500}>
                   {t('Room Memory')}
                 </Text>
                 <Text size="xs" c="dimmed">
-                  {t('All discussions in this room share this memory. Off means this room remembers nothing.')}
+                  {t('Uses global memory')}
                 </Text>
               </Stack>
-              <Switch
-                checked={memoryEnabled ?? false}
-                disabled={memoryEnabled === undefined}
-                onChange={(e) => setMemoryEnabled(e.currentTarget.checked)}
-              />
-            </Flex>
-            {mode === 'edit' && <CopilotMemoriesList copilotId={formData.id} />}
+            ) : (
+              <Flex justify="space-between" align="center" gap="md" wrap="nowrap">
+                <Stack gap={2} className="min-w-0">
+                  <Text size="sm" fw={500}>
+                    {t('Room Memory')}
+                  </Text>
+                  <Text size="xs" c="dimmed">
+                    {t('All discussions in this room share this memory. Off means this room remembers nothing.')}
+                  </Text>
+                </Stack>
+                <Switch
+                  checked={memoryEnabled ?? false}
+                  disabled={memoryEnabled === undefined}
+                  onChange={(e) => setMemoryEnabled(e.currentTarget.checked)}
+                />
+              </Flex>
+            )}
+            {mode === 'edit' && !isUnsortedRoom && <CopilotMemoriesList copilotId={formData.id} />}
           </Stack>
         </Stack>
 

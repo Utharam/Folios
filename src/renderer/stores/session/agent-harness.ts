@@ -4,7 +4,6 @@ import { buildAgentPersonaPrompt, buildMemoriesSection } from '@shared/agent-per
 import { buildContext, flattenToolCallPartsToText } from '@shared/context'
 import type { AttachmentPolicy } from '@shared/context/attachments'
 import type { AttachmentResolver } from '@shared/context/types'
-import { UNSORTED_ROOM_ID } from '@shared/folios'
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import type { ChatStreamOptions, ModelInterface } from '@shared/models/types'
 import { extractStreamErrorMessage } from '@shared/models/utils/stream-error-message'
@@ -25,7 +24,6 @@ import type {
   Settings,
 } from '@shared/types'
 import type { ModelDependencies } from '@shared/types/adapters'
-import { combineMemoryStateTokens } from '@shared/types/agent-persona'
 import { sequenceMessages } from '@shared/utils/message'
 import {
   resolveReasoningReplayPolicy,
@@ -52,7 +50,7 @@ import { getOS } from '@/packages/navigator'
 import platform from '@/platform'
 import { createSandboxProvider } from '@/sandbox'
 import { resolveContextSandbox } from '@/sandbox/context'
-import { getCopilotMemorySelection } from '@/stores/copilotStore'
+import { resolveSessionMemoryState } from '@/stores/roomMemory'
 import { getActiveRuleForRoom } from '@/stores/rulesStore'
 
 import { SESSION_ATTACHMENT_RAG_LOG_PREFIX } from '../../../shared/session-attachment-rag/logging'
@@ -237,15 +235,9 @@ export async function prepareAgentGenerationHarness(
   // if global memory is on. Unsorted has no room of its own, so it follows the
   // global switch. When the effective switch is off, stored memories are neither
   // injected nor maintained in either mode (Soul/identity are unaffected).
-  const memorySelection = await getCopilotMemorySelection(session.copilotId)
-  const memoryScope = memorySelection.scope
-  const isRegularRoom = Boolean(session.copilotId) && session.copilotId !== UNSORTED_ROOM_ID
-  const memoryEnabled = isRegularRoom
-    ? memoryScope.type === 'copilot'
-    : memoryScope.type === 'copilot' || globalSettings.memoryEnabled !== false
-  const memoryStateToken = combineMemoryStateTokens(
-    memorySelection.memoryStateToken,
-    memoryScope.type === 'global' ? globalSettings.memoryStateToken : ''
+  const { memoryScope, memoryEnabled, memoryStateToken } = await resolveSessionMemoryState(
+    session.copilotId,
+    globalSettings
   )
   // A Folios room session hides its active rule: it is frozen into the prompt
   // context snapshot as a persona instead of riding a visible system message,

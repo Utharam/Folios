@@ -63,6 +63,28 @@ describe('useRoomMemory', () => {
     expect(mocks.listCopilotMemories).toHaveBeenCalledTimes(2)
   })
 
+  test('ignores a stale response after the room changes', async () => {
+    let resolveFirstRoom: (entries: ReturnType<typeof memoryEntries>) => void = () => undefined
+    const firstRoomRequest = new Promise<ReturnType<typeof memoryEntries>>((resolve) => {
+      resolveFirstRoom = resolve
+    })
+    mocks.listCopilotMemories.mockImplementationOnce(() => firstRoomRequest).mockResolvedValueOnce(memoryEntries(1))
+
+    const { result, rerender } = renderHook(({ roomId }) => useRoomMemory(roomId), {
+      initialProps: { roomId: 'room-a' },
+    })
+    rerender({ roomId: 'room-b' })
+    await waitFor(() => expect(result.current.count).toBe(1))
+
+    await act(async () => {
+      resolveFirstRoom(memoryEntries(4))
+      await firstRoomRequest
+    })
+
+    expect(result.current.count).toBe(1)
+    expect(mocks.listCopilotMemories.mock.calls.map(([roomId]) => roomId)).toEqual(['room-a', 'room-b'])
+  })
+
   test('returns zero and logs when the memory store fails', async () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => undefined)
     mocks.listCopilotMemories.mockResolvedValueOnce(memoryEntries(2))
