@@ -114,6 +114,7 @@ vi.mock('@/packages/user-exec-approval', () => ({
 }))
 
 import { convertToOpenAICompatibleChatMessages } from '@ai-sdk/openai-compatible/internal'
+import { UNSORTED_ROOM_ID } from '@shared/folios'
 import type { ModelInterface } from '@shared/models/types'
 import { sandboxAttachmentRelPath } from '@shared/sandbox/attachment-path'
 import type { SandboxProvider } from '@shared/sandbox-provider'
@@ -1603,6 +1604,7 @@ describe('session prompt context snapshot', () => {
           soul: 'My frozen custom persona content.',
           copilotPersona: 'Frozen pirate overlay.',
           memories: [],
+          memoryEnabled: false,
           workspaceInstructions: '',
           workspaceDirectories: [],
           capturedAt: 1700000000000,
@@ -1753,12 +1755,13 @@ describe('chat mode memories', () => {
     messages: Message[],
     sideEffects = {},
     session = createSession(),
-    agentModeValue: 'off' | 'on' = 'off'
+    agentModeValue: 'off' | 'on' = 'off',
+    globalSettings: Settings = {} as Settings
   ) {
     return prepareAgentGenerationHarness({
       session,
       settings,
-      globalSettings: {} as Settings,
+      globalSettings,
       configs: { uuid: 'config-1' } as Config,
       messages,
       targetMsgIx: messages.length,
@@ -2000,11 +2003,73 @@ describe('chat mode memories', () => {
     await storageMock.setItemNow('agent-memories', [])
   })
 
-  test('a copilot without its own memory keeps the session on the global store', async () => {
-    await addOrUpdateMyCopilot({ id: 'cp1', name: 'Tutor', prompt: 'persona' })
+  test.each(['off', 'on'] as const)(
+    'a regular room with memory off stays memoryless even when global memory is on (mode %s)',
+    async (agentModeValue) => {
+      const roomId = `room-memory-off-${agentModeValue}`
+      await removeMyCopilot(roomId)
+      await addOrUpdateMyCopilot({ id: roomId, name: 'Memoryless room', prompt: '' })
+      await storageMock.setItemNow('agent-memories', [
+        { id: 'gm1', content: 'Global-only fact', createdAt: 1700000000000 },
+      ])
+      getSettingsMock.mockReturnValue({ skills: { enabledSkillNames: [] }, memoryEnabled: true })
+      const persistSessionPromptContextSnapshot = vi.fn()
+      const prepared = await chatPrepare(
+        { provider: ModelProviderEnum.ChatboxAI, modelId: 'test-model' } as SessionSettings,
+        [userMessage],
+        { persistSessionPromptContextSnapshot },
+        createSession(roomId),
+        agentModeValue,
+        { memoryEnabled: true } as Settings
+      )
+
+      expect(prepared.memoryToolContext).toEqual({ version: 1, enabled: false, scope: { type: 'global' } })
+      expect(prepared.tools.save_memory).toBeUndefined()
+      expect(prepared.tools.delete_memory).toBeUndefined()
+      const serialized = JSON.stringify(prepared.coreMessages)
+      expect(serialized).not.toContain('Global-only fact')
+      expect(serialized).not.toContain('## Memories')
+
+      await removeMyCopilot(roomId)
+      await storageMock.setItemNow('agent-memories', [])
+    }
+  )
+
+  test('a regular room with memory on injects its own copilot memories', async () => {
+    const roomId = 'room-memory-on'
+    await removeMyCopilot(roomId)
+    await addOrUpdateMyCopilot({ id: roomId, name: 'Memory room', prompt: '' })
+    await enableCopilotMemory({ id: roomId, name: 'Memory room' })
     await storageMock.setItemNow('copilot-memories', {
-      cp1: [{ id: 'cm1', content: 'Copilot-only fact', createdAt: 1700000000000 }],
+      [roomId]: [{ id: 'cm1', content: 'Room-only fact', createdAt: 1700000000000 }],
     })
+    await storageMock.setItemNow('agent-memories', [
+      { id: 'gm1', content: 'Global-only fact', createdAt: 1700000000000 },
+    ])
+    const prepared = await chatPrepare(
+      { provider: ModelProviderEnum.ChatboxAI, modelId: 'test-model' } as SessionSettings,
+      [userMessage],
+      {},
+      createSession(roomId)
+    )
+
+    const serialized = JSON.stringify(prepared.coreMessages)
+    expect(serialized).toContain('[cm1] Room-only fact')
+    expect(serialized).not.toContain('Global-only fact')
+    expect(prepared.tools.save_memory).toBeDefined()
+    expect(prepared.memoryToolContext).toMatchObject({
+      version: 1,
+      enabled: true,
+      scope: { type: 'copilot', copilotId: roomId },
+    })
+
+    await removeMyCopilot(roomId)
+    await storageMock.setItemNow('copilot-memories', {})
+    await storageMock.setItemNow('agent-memories', [])
+  })
+
+  test('Unsorted with global memory on injects global memories', async () => {
+    await disableCopilotMemory(UNSORTED_ROOM_ID)
     await storageMock.setItemNow('agent-memories', [
       { id: 'gm1', content: 'Global-only fact', createdAt: 1700000000000 },
     ])
@@ -2013,21 +2078,21 @@ describe('chat mode memories', () => {
       { provider: ModelProviderEnum.ChatboxAI, modelId: 'test-model' } as SessionSettings,
       [userMessage],
       { persistSessionPromptContextSnapshot },
-      { ...createSession(), copilotId: 'cp1' }
+      createSession(UNSORTED_ROOM_ID),
+      'off',
+      { memoryEnabled: true } as Settings
     )
 
-    expect(persistSessionPromptContextSnapshot).toHaveBeenCalledTimes(1)
-    expect(persistSessionPromptContextSnapshot.mock.calls[0][0].memoryCopilotId).toBeUndefined()
     const serialized = JSON.stringify(prepared.coreMessages)
     expect(serialized).toContain('[gm1] Global-only fact')
-    expect(serialized).not.toContain('Copilot-only fact')
+    expect(prepared.tools.save_memory).toBeDefined()
+    expect(prepared.memoryToolContext).toEqual({ version: 1, enabled: true, scope: { type: 'global' } })
+    expect(persistSessionPromptContextSnapshot.mock.calls[0][0].memoryEnabled).toBe(true)
 
-    await removeMyCopilot('cp1')
-    await storageMock.setItemNow('copilot-memories', {})
     await storageMock.setItemNow('agent-memories', [])
   })
 
-  test('reloads global memory after a copilot memory round trip', async () => {
+  test('drops global memories from a regular room snapshot after a copilot memory round trip', async () => {
     const copilotId = 'cp-memory-round-trip'
     await enableCopilotMemory({ id: copilotId, name: 'Tutor' })
     await disableCopilotMemory(copilotId)
@@ -2059,17 +2124,17 @@ describe('chat mode memories', () => {
       } as SessionSettings,
       [userMessage, assistantMessage, { ...userMessage, id: 'msg-user-round-trip' }],
       { persistSessionPromptContextSnapshot },
-      { ...createSession(), copilotId }
+      createSession(copilotId)
     )
 
     expect(persistSessionPromptContextSnapshot).toHaveBeenCalledTimes(1)
     expect(persistSessionPromptContextSnapshot.mock.calls[0][0]).toMatchObject({
-      memories: [{ id: 'gm-latest', content: 'Latest global fact', createdAt: 1700000000000 }],
-      memoryEnabled: true,
+      memories: [],
+      memoryEnabled: false,
       memoryStateToken: expect.any(String),
     })
     const serialized = JSON.stringify(prepared.coreMessages)
-    expect(serialized).toContain('[gm-latest] Latest global fact')
+    expect(serialized).not.toContain('Latest global fact')
     expect(serialized).not.toContain('Stale global fact')
 
     await storageMock.setItemNow('agent-memories', [])

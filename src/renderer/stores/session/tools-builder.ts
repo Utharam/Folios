@@ -113,6 +113,12 @@ export interface BuildToolsOptions {
    * switch for tool registration. Defaults to the global store.
    */
   memoryScope?: MemoryScope
+  /**
+   * Effective memory availability resolved by the generation harness. A regular
+   * room with memory off stays memoryless even when global memory is on; when
+   * omitted, fall back to the scope/global-switch rule.
+   */
+  memoryEnabled?: boolean
   /** Frozen memory availability for an existing call being resumed or retried. */
   pausedMemoryContext?: PausedMemoryContext
 }
@@ -626,15 +632,16 @@ When you create a Git commit that includes code changes, append this exact trail
   }
 
   // Persistent memory: independent of agent mode (chat mode can save/recall too),
-  // gated on the memory switch that applies to this session — the copilot's own
-  // switch when its memory scope is active, the global switch otherwise. Writes
-  // persist immediately but the running session keeps its frozen persona
-  // snapshot, so they only affect future sessions. The 'agent' tool-use scope
-  // keeps weak function-calling models tool-free.
+  // gated on the effective memory switch for this session. Regular rooms are
+  // memoryless unless they have their own memory enabled; Unsorted follows the
+  // global switch. Writes persist immediately but the running session keeps its
+  // frozen persona snapshot, so they only affect future sessions. The 'agent'
+  // tool-use scope keeps weak function-calling models tool-free.
   const globalSettingsForTools = options.globalSettings ?? settingsStore.getState().getSettings()
   const memoryScope = options.memoryScope ?? { type: 'global' as const }
-  const memoryToolsEnabled = memoryScope.type === 'copilot' || globalSettingsForTools.memoryEnabled !== false
-  if (options.pausedMemoryContext || (memoryToolsEnabled && modelSupportsAgentTools)) {
+  const memoryToolsEnabled =
+    options.memoryEnabled ?? (memoryScope.type === 'copilot' || globalSettingsForTools.memoryEnabled !== false)
+  if (memoryToolsEnabled && (options.pausedMemoryContext || modelSupportsAgentTools)) {
     const memoryToolSet = options.pausedMemoryContext
       ? buildPausedAgentMemoryTools({
           ...options.pausedMemoryContext,

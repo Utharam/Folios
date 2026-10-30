@@ -53,7 +53,7 @@ const CopilotSettingsModal = NiceModal.create(
           prompt: '',
           description: '',
         })
-        setMemoryEnabled(false)
+        setMemoryEnabled(true)
       }
       setErrors({})
 
@@ -334,10 +334,10 @@ const CopilotSettingsModal = NiceModal.create(
             <Flex justify="space-between" align="center" gap="md" wrap="nowrap">
               <Stack gap={2} className="min-w-0">
                 <Text size="sm" fw={500}>
-                  {t('Copilot Memory')}
+                  {t('Room Memory')}
                 </Text>
                 <Text size="xs" c="dimmed">
-                  {t('All chats with this Copilot use its shared memory when on, or follow Global Memory when off.')}
+                  {t('All discussions in this room share this memory. Off means this room remembers nothing.')}
                 </Text>
               </Stack>
               <Switch

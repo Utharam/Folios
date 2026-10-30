@@ -4,6 +4,7 @@ import { buildAgentPersonaPrompt, buildMemoriesSection } from '@shared/agent-per
 import { buildContext, flattenToolCallPartsToText } from '@shared/context'
 import type { AttachmentPolicy } from '@shared/context/attachments'
 import type { AttachmentResolver } from '@shared/context/types'
+import { UNSORTED_ROOM_ID } from '@shared/folios'
 import { ChatboxAIAPIError, OCRError } from '@shared/models/errors'
 import type { ChatStreamOptions, ModelInterface } from '@shared/models/types'
 import { extractStreamErrorMessage } from '@shared/models/utils/stream-error-message'
@@ -231,14 +232,17 @@ export async function prepareAgentGenerationHarness(
 
   const effectiveAgentMode = computeEffectiveAgentMode(agentModeValue, agentModeSupported)
 
-  // Memory scope: a session created from a copilot with its own memory enabled
-  // reads and writes that copilot's list, and global memories stay out of the
-  // session entirely; otherwise the global switch decides. When the effective
-  // switch is off, stored memories are neither injected nor maintained in
-  // either mode (Soul/identity are unaffected).
+  // Memory scope: a regular room reads and writes its copilot's list only when
+  // that room has its own memory enabled; otherwise the room is memoryless even
+  // if global memory is on. Unsorted has no room of its own, so it follows the
+  // global switch. When the effective switch is off, stored memories are neither
+  // injected nor maintained in either mode (Soul/identity are unaffected).
   const memorySelection = await getCopilotMemorySelection(session.copilotId)
   const memoryScope = memorySelection.scope
-  const memoryEnabled = memoryScope.type === 'copilot' || globalSettings.memoryEnabled !== false
+  const isRegularRoom = Boolean(session.copilotId) && session.copilotId !== UNSORTED_ROOM_ID
+  const memoryEnabled = isRegularRoom
+    ? memoryScope.type === 'copilot'
+    : memoryScope.type === 'copilot' || globalSettings.memoryEnabled !== false
   const memoryStateToken = combineMemoryStateTokens(
     memorySelection.memoryStateToken,
     memoryScope.type === 'global' ? globalSettings.memoryStateToken : ''
@@ -366,6 +370,7 @@ export async function prepareAgentGenerationHarness(
     workspaceInstructionsOverride: promptContextSnapshot?.workspaceInstructions,
     globalSettings,
     memoryScope,
+    memoryEnabled,
   })
   const hasTools = Object.keys(tools).length > 0
   // A request that declares no tools must not carry tool wire blocks: providers
