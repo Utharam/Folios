@@ -5,6 +5,7 @@ import { MEMORY_STATE_TOKEN_MAX_CHARS, SessionPromptContextSnapshotSchema } from
 import { COMMAND_APPROVAL_MODES } from '../../types/command-execution'
 import { ModelProviderEnum, ModelProviderType } from '../../types/provider'
 import { DEFAULT_ENABLED_BUILTIN_SKILL_NAMES, SkillSettingsSchema } from '../../types/skills'
+import { sanitizeProviderSelection } from './selectable-provider'
 
 // Re-export for backward compatibility
 export { ModelProviderType } from '../../types/provider'
@@ -14,14 +15,16 @@ export { ModelProviderType } from '../../types/provider'
 /**
  * Document parser service type
  * - none: No parsing service, only supports basic text files (legacy mobile/web setting)
- * - local: Local parsing using built-in libraries (desktop default)
- * - chatbox-ai: Local-first parsing with Chatbox cloud fallback (mobile/web default)
+ * - local: Local parsing using built-in libraries (all platforms now default here)
+ * - chatbox-ai: Legacy persisted value only; parsed settings normalize it to local
  * - mineru: Third-party MinerU parsing service (desktop only)
  */
 export type DocumentParserType = 'none' | 'local' | 'chatbox-ai' | 'mineru'
 
 export const DocumentParserConfigSchema = z.object({
-  type: z.enum(['none', 'local', 'chatbox-ai', 'mineru']),
+  type: z
+    .enum(['none', 'local', 'chatbox-ai', 'mineru'])
+    .transform((type): DocumentParserType => (type === 'chatbox-ai' ? 'local' : type)),
   mineru: z
     .object({
       apiToken: z.string(),
@@ -458,13 +461,16 @@ const InterfaceColorPresetSchema = z.object({
   colors: InterfaceColorsSchema,
 })
 
-const DefaultModelSelectionSchema = z
-  .object({
-    provider: z.string(),
-    model: z.string(),
-  })
-  .optional()
-  .catch(undefined)
+const DefaultModelSelectionSchema = z.preprocess(
+  (value) => sanitizeProviderSelection(value as { provider?: string } | null | undefined),
+  z
+    .object({
+      provider: z.string(),
+      model: z.string(),
+    })
+    .optional()
+    .catch(undefined)
+)
 
 export const SettingsSchema = GlobalSessionSettingsSchema.extend({
   providers: z.record(z.string(), ProviderSettingsSchema).optional().catch(undefined),
@@ -480,34 +486,10 @@ export const SettingsSchema = GlobalSessionSettingsSchema.extend({
     .catch(undefined),
 
   // default models
-  defaultChatModel: z
-    .object({
-      provider: z.string(),
-      model: z.string(),
-    })
-    .optional()
-    .catch(undefined),
-  threadNamingModel: z
-    .object({
-      provider: z.string(),
-      model: z.string(),
-    })
-    .optional()
-    .catch(undefined),
-  searchTermConstructionModel: z
-    .object({
-      provider: z.string(),
-      model: z.string(),
-    })
-    .optional()
-    .catch(undefined),
-  ocrModel: z
-    .object({
-      provider: z.string(),
-      model: z.string(),
-    })
-    .optional()
-    .catch(undefined),
+  defaultChatModel: DefaultModelSelectionSchema,
+  threadNamingModel: DefaultModelSelectionSchema,
+  searchTermConstructionModel: DefaultModelSelectionSchema,
+  ocrModel: DefaultModelSelectionSchema,
   defaultEmbeddingModel: DefaultModelSelectionSchema,
   defaultRerankModel: DefaultModelSelectionSchema,
 

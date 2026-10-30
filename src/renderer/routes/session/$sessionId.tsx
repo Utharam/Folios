@@ -1,4 +1,5 @@
 import { getSessionSearchTarget, clearSessionSearchTarget } from '@/stores/session-search-target'
+import { sanitizeSessionSettings } from '@chatbox/core/domain/settings'
 import { resolveSessionMode } from '@chatbox/core/session/mode-policy'
 import { Box, Button, Loader } from '@mantine/core'
 import type { ModelProvider } from '@shared/types'
@@ -116,16 +117,21 @@ function RouteComponent() {
   }, [navigate])
 
   // currentSession变化时（包括session settings变化），存下当前的settings作为新Session的默认值
+  const sessionSettings = useMemo(
+    () => (currentSession?.settings ? sanitizeSessionSettings(currentSession.settings) : undefined),
+    [currentSession?.settings]
+  )
+
   useEffect(() => {
     if (currentSession) {
-      if (currentSession.type === 'chat' && currentSession.settings) {
-        const { provider, modelId } = currentSession.settings
+      if (currentSession.type === 'chat' && sessionSettings) {
+        const { provider, modelId } = sessionSettings
         if (provider && modelId) {
           setLastUsedChatModel(provider, modelId)
         }
       }
     }
-  }, [currentSession?.settings, currentSession?.type, currentSession, setLastUsedChatModel])
+  }, [sessionSettings, currentSession?.type, currentSession, setLastUsedChatModel])
 
   const onSelectModel = useCallback(
     (provider: ModelProvider, modelId: string) => {
@@ -196,14 +202,14 @@ function RouteComponent() {
   }, [])
 
   const model = useMemo(() => {
-    if (!currentSession?.settings?.modelId || !currentSession?.settings?.provider) {
+    if (!sessionSettings?.modelId || !sessionSettings?.provider) {
       return undefined
     }
     return {
-      provider: currentSession.settings.provider,
-      modelId: currentSession.settings.modelId,
+      provider: sessionSettings.provider,
+      modelId: sessionSettings.modelId,
     }
-  }, [currentSession?.settings?.provider, currentSession?.settings?.modelId])
+  }, [sessionSettings?.provider, sessionSettings?.modelId])
 
   const onArchiveBrokenSession = useCallback(async () => {
     try {

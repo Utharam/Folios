@@ -1,3 +1,4 @@
+import { sanitizeSessionSettings } from '@chatbox/core/domain/settings'
 import type { SessionHeader } from '@chatbox/core/ports'
 import { type SessionSettings, SessionSettingsSchema } from '@shared/types'
 import { useMemo } from 'react'
@@ -13,17 +14,22 @@ function mergeDefaultSessionSettings(
   session: Pick<SessionHeader, 'type' | 'settings'>,
   globalSettings: GlobalChatDefaults
 ): SessionSettings {
+  const sessionSettings = session.settings ? sanitizeSessionSettings(session.settings) : undefined
   if (session.type === 'picture') {
-    return SessionSettingsSchema.parse({
-      ...defaults.pictureSessionSettings(),
-      ...session.settings,
-    })
+    return sanitizeSessionSettings(
+      SessionSettingsSchema.parse({
+        ...defaults.pictureSessionSettings(),
+        ...sessionSettings,
+      })
+    )
   } else {
     const chatDefaults = defaults.chatSessionSettings()
-    return SessionSettingsSchema.parse({
-      ...chatDefaults,
-      ...inheritChatSettings(session.settings, globalSettings, chatDefaults.provider ?? ''),
-    })
+    return sanitizeSessionSettings(
+      SessionSettingsSchema.parse({
+        ...chatDefaults,
+        ...inheritChatSettings(sessionSettings, globalSettings, chatDefaults.provider ?? ''),
+      })
+    )
   }
 }
 

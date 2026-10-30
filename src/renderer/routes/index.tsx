@@ -1,4 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
+import { sanitizeProviderSelection } from '@chatbox/core/domain/settings'
 import { ActionIcon, Avatar, Box, Divider, Flex, ScrollArea, Space, Stack, Text } from '@mantine/core'
 import {
   type AgentModeEntry,
@@ -84,9 +85,10 @@ function Index() {
   const clearSessionAgentMode = useUIStore((s) => s.clearSessionAgentMode)
   const [session, setSession] = useState<SessionHeader>(() => {
     const settings = settingsStore.getState().getSettings()
-    const model = settings.defaultChatModel
-      ? { provider: settings.defaultChatModel.provider, modelId: settings.defaultChatModel.model }
-      : lastUsedModelStore.getState().chat
+    const defaultChatModel = sanitizeProviderSelection(settings.defaultChatModel)
+    const model = defaultChatModel
+      ? { provider: defaultChatModel.provider, modelId: defaultChatModel.model }
+      : sanitizeProviderSelection(lastUsedModelStore.getState().chat)
     return { id: 'new', name: 'Untitled', type: 'chat', threadName: '', settings: { ...model } }
   })
   const [systemPrompt, setSystemPrompt] = useState(() => settingsStore.getState().defaultPrompt || '')
@@ -96,7 +98,7 @@ function Index() {
   )
 
   const { providers } = useProviders()
-  const defaultChatModel = useSettingsStore((s) => s.defaultChatModel)
+  const defaultChatModel = useSettingsStore((s) => sanitizeProviderSelection(s.defaultChatModel))
   const isLoggedIn = useAuthInfoStore((s) => Boolean(s.accessToken && s.refreshToken))
   const { isExceeded, isExceededResolved } = useVersion()
   const welcomeCardMode = useMemo(

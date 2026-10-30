@@ -5,10 +5,8 @@ import { ModelProviderEnum } from '@shared/types'
 export type { ImageModelOption } from '@chatbox/core/application/image-generation'
 
 import { createModelDependencies } from '@/adapters'
-import { getModelManifest } from '@/packages/remote'
 export interface ImageModelCatalogOptions {
   apiKey?: string
-  licenseKey?: string
   language?: string
 }
 
@@ -27,18 +25,9 @@ export async function loadProviderImageModels(
         capabilities: model.capabilities,
       }))
     } catch {
-      // Fall through to the Chatbox manifest when OpenRouter is unreachable.
+      return []
     }
   }
 
-  const manifest = await getModelManifest({
-    aiProvider: provider,
-    language: options.language,
-    licenseKey: provider === ModelProviderEnum.ChatboxAI ? options.licenseKey : undefined,
-  })
-  return manifest.imageModels.map((model) => ({
-    modelId: model.modelId,
-    displayName: model.modelName || model.modelId,
-    ...(model.description ? { description: model.description } : {}),
-  }))
+  return []
 }

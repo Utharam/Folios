@@ -1,4 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
+import { sanitizeProviderSelection } from '@chatbox/core/domain/settings'
 import {
   ActionIcon,
   Box,
@@ -13,7 +14,6 @@ import {
   UnstyledButton,
 } from '@mantine/core'
 import type { ImageGeneration, ImageGenerationModel } from '@shared/types'
-import { ModelProviderEnum } from '@shared/types'
 import {
   IconArrowUp,
   IconAspectRatio,
@@ -50,7 +50,6 @@ import {
 } from '@/stores/imageGenerationStore'
 import { lastUsedModelStore, useLastUsedModelStore } from '@/stores/lastUsedModelStore'
 import { queryClient } from '@/stores/queryClient'
-import { settingsStore } from '@/stores/settingsStore'
 import * as toastActions from '@/stores/toastActions'
 import { getHomeWelcomeCardMode } from '@/utils/homeWelcomeCard'
 import { HISTORY_PANEL_WIDTH } from './-components/constants'
@@ -224,10 +223,10 @@ function ImageCreatorPage() {
   const welcomeCardMode = useMemo(
     () =>
       getHomeWelcomeCardMode({
-        providerCount: providers.length,
+        providerCount: imageModelGroups.length,
         hideForStoreReview: isExceeded || !isExceededResolved,
       }),
-    [providers.length, isExceeded, isExceededResolved]
+    [imageModelGroups.length, isExceeded, isExceededResolved]
   )
 
   const [prompt, setPrompt] = useState('')
@@ -240,12 +239,13 @@ function ImageCreatorPage() {
     clear: clearReferenceImages,
     beginSubmission,
   } = useReferenceImageDraft()
-  const picture = useLastUsedModelStore((state) => state.picture)
+  const storedPicture = useLastUsedModelStore((state) => state.picture)
+  const picture = sanitizeProviderSelection(storedPicture)
   const [showHistory, setShowHistory] = useState(true)
   const [showMobileHistory, setShowMobileHistory] = useState(false)
   const selection = resolveImageModelSelection(
     imageModelGroups,
-    picture?.provider ?? ModelProviderEnum.ChatboxAI,
+    picture?.provider ?? '',
     picture?.modelId ?? ''
   )
   const selectedProvider = selection?.provider ?? ''
@@ -311,11 +311,6 @@ function ImageCreatorPage() {
       return
     }
 
-    if (selectedProvider === ModelProviderEnum.ChatboxAI && !settingsStore.getState().licenseKey) {
-      toastActions.add(t('Please log in to Chatbox AI first'))
-      return
-    }
-
     try {
       const submission = beginSubmission()
       try {
@@ -345,11 +340,6 @@ function ImageCreatorPage() {
       if (isCurrentlyGenerating) return
       if (!selectedModel) {
         toastActions.add(t('Please select a model'))
-        return
-      }
-
-      if (selectedProvider === ModelProviderEnum.ChatboxAI && !settingsStore.getState().licenseKey) {
-        toastActions.add(t('Please log in to Chatbox AI first'))
         return
       }
 

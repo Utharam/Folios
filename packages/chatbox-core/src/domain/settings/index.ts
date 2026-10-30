@@ -1,4 +1,5 @@
 export * from './merge-settings'
+export * from './selectable-provider'
 export * from './settings-defaults'
 export * from './settings-migrations'
 export * from './settings-schema'

@@ -6,6 +6,7 @@ import {
   type PickedAsset,
 } from '@chatbox/core/application/attachments'
 import { projectSessionMeta, SessionSearchService, type SessionSearchOptions } from '@chatbox/core/application/session'
+import { sanitizeProviderSelection, sanitizeSessionSettings } from '@chatbox/core/domain/settings'
 import { isActionAvailableInMode, resolveSessionMode } from '@chatbox/core/session/mode-policy'
 import { isSessionAttachmentRagSupportedFilePath, isSupportedFile, isTextFilePath } from '@shared/file-extensions'
 import {
@@ -963,31 +964,34 @@ export function mergeSettings(
   sessionType?: 'picture' | 'chat' | 'guide'
 ): SessionSettings {
   if (!sessionSetting) {
-    return SessionSettingsSchema.parse(globalSettings)
+    return sanitizeSessionSettings(SessionSettingsSchema.parse(globalSettings))
   }
-  return SessionSettingsSchema.parse({
-    ...globalSettings,
-    ...(sessionType === 'picture'
-      ? {
-          imageGenerateNum: defaults.pictureSessionSettings().imageGenerateNum,
-          dalleStyle: defaults.pictureSessionSettings().dalleStyle,
-        }
-      : {
-          maxContextMessageCount: defaults.chatSessionSettings().maxContextMessageCount,
-        }),
-    ...sessionSetting,
-  })
+  return sanitizeSessionSettings(
+    SessionSettingsSchema.parse({
+      ...globalSettings,
+      ...(sessionType === 'picture'
+        ? {
+            imageGenerateNum: defaults.pictureSessionSettings().imageGenerateNum,
+            dalleStyle: defaults.pictureSessionSettings().dalleStyle,
+          }
+        : {
+            maxContextMessageCount: defaults.chatSessionSettings().maxContextMessageCount,
+          }),
+      ...sanitizeSessionSettings(sessionSetting),
+    })
+  )
 }
 
 export function initEmptyChatSession(): Omit<SessionHeader, 'id'> & { messages: Message[] } {
   const settings = settingsStore.getState().getSettings()
   const { chat: lastUsedChatModel } = lastUsedModelStore.getState()
-  const defaultChatModel = settings.defaultChatModel
+  const configuredDefault = sanitizeProviderSelection(settings.defaultChatModel)
+  const defaultChatModel = configuredDefault
     ? {
-        provider: settings.defaultChatModel.provider,
-        modelId: settings.defaultChatModel.model,
+        provider: configuredDefault.provider,
+        modelId: configuredDefault.model,
       }
-    : lastUsedChatModel
+    : sanitizeProviderSelection(lastUsedChatModel)
   const newSession: Omit<SessionHeader, 'id'> & { messages: Message[] } = {
     name: 'Untitled',
     type: 'chat',

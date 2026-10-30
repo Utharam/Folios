@@ -111,17 +111,8 @@ function testMemorySlot(slotId: 'embedding' | 'rerank', deps: ModelRigTestDeps):
 }
 
 async function testParserSlot(deps: ModelRigTestDeps): Promise<SlotTestResult> {
-  const type = effectiveParserType(deps.settings, deps.isDesktopLike ? 'local' : 'chatbox-ai')
+  const type = effectiveParserType(deps.settings, 'local')
   if (type === 'local') {
-    return ok(0)
-  }
-  if (type === 'chatbox-ai') {
-    if (!deps.hasLicense && !deps.isDesktopLike) {
-      return fail(
-        'Chatbox AI is not activated',
-        'Activate Chatbox AI for cloud parsing, or switch to local parsing on desktop.'
-      )
-    }
     return ok(0)
   }
   const token = deps.settings.extension?.documentParser?.mineru?.apiToken?.trim()

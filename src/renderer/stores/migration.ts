@@ -1,3 +1,4 @@
+import { isChatboxAIProvider } from '@chatbox/core/domain/settings'
 import type { SessionTranscriptCursor } from '@chatbox/core/ports'
 import {
   LEGACY_PROVIDER_MODEL_KEYS,
@@ -490,9 +491,18 @@ async function migrate_9_to_10(dataStore: MigrateStore): Promise<boolean> {
       if (session?.id) {
         const oldSessionSettings: LegacyFlatSettings = session.settings || {}
         if (typeof oldSessionSettings.provider === 'string') continue
-        const sessionProvider = oldSessionSettings.aiProvider ?? oldSettings?.aiProvider ?? ModelProviderEnum.ChatboxAI
-        const modelKey = LEGACY_PROVIDER_MODEL_KEYS[sessionProvider]
-        const modelId = modelKey ? (oldSessionSettings[modelKey] ?? oldSettings?.[modelKey]) : undefined
+        const legacyProvider = oldSessionSettings.aiProvider ?? oldSettings?.aiProvider
+        const sessionProvider = isChatboxAIProvider(legacyProvider) ? undefined : legacyProvider
+        const modelKey = sessionProvider ? LEGACY_PROVIDER_MODEL_KEYS[sessionProvider] : undefined
+        const modelId =
+          sessionProvider && modelKey ? (oldSessionSettings[modelKey] ?? oldSettings?.[modelKey]) : undefined
+        const legacyPictureProvider = oldSettings?.aiProvider
+        const pictureProvider =
+          legacyPictureProvider &&
+          !isChatboxAIProvider(legacyPictureProvider) &&
+          new Set<string>([ModelProviderEnum.OpenAI, ModelProviderEnum.Azure]).has(legacyPictureProvider)
+            ? legacyPictureProvider
+            : undefined
         const settings = SessionSettingsSchema.parse(
           session.type === 'chat'
             ? {
@@ -504,14 +514,8 @@ async function migrate_9_to_10(dataStore: MigrateStore): Promise<boolean> {
                 topP: oldSessionSettings.topP ?? oldSettings?.topP,
               }
             : {
-                provider: new Set<string>([
-                  ModelProviderEnum.ChatboxAI,
-                  ModelProviderEnum.OpenAI,
-                  ModelProviderEnum.Azure,
-                ]).has(oldSettings?.aiProvider ?? '')
-                  ? oldSettings?.aiProvider
-                  : ModelProviderEnum.ChatboxAI,
-                modelId: 'DALL-E-3',
+                provider: pictureProvider,
+                modelId: pictureProvider ? 'DALL-E-3' : undefined,
                 imageGenerateNum: oldSessionSettings.imageGenerateNum ?? 3,
                 dalleStyle: oldSessionSettings.dalleStyle ?? 'vivid',
               }
@@ -613,6 +617,9 @@ async function migrate_13_to_14(dataStore: MigrateStore) {
 
           const recordId = uuidv5(JSON.stringify(['picture-upgrade', session.id, msg.id]), uuidv5.URL)
           const existing = await imageGenerationStorage.getById(recordId)
+          const legacyImageProvider = session.settings?.provider
+          const imageProvider =
+            legacyImageProvider && !isChatboxAIProvider(legacyImageProvider) ? legacyImageProvider : ''
           const record: ImageGeneration = {
             id: recordId,
             prompt,
@@ -620,8 +627,8 @@ async function migrate_13_to_14(dataStore: MigrateStore) {
             generatedImages,
             createdAt: assistantMsg.timestamp || existing?.createdAt || Date.now(),
             model: {
-              provider: session.settings?.provider || ModelProviderEnum.ChatboxAI,
-              modelId: session.settings?.modelId || 'DALL-E-3',
+              provider: imageProvider,
+              modelId: imageProvider ? session.settings?.modelId || '' : '',
             },
             dalleStyle: session.settings?.dalleStyle,
             imageGenerateNum: session.settings?.imageGenerateNum,

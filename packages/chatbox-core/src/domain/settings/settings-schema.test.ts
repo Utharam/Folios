@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ProviderSettingsSchema } from './settings-schema'
+import { sanitizeSessionSettings } from './selectable-provider'
+import { createDefaultSettings } from './settings-defaults'
+import { DocumentParserConfigSchema, ProviderSettingsSchema, SessionSettingsSchema, SettingsSchema } from './settings-schema'
 
 describe('provider model groups', () => {
   it('accepts saved settings without groups and retains groups when present', () => {
@@ -18,5 +20,44 @@ describe('provider model groups', () => {
     })
 
     expect(parsed).toEqual({ models: [{ modelId: 'model' }], modelGroups: undefined, excludedModels: ['hidden'] })
+  })
+})
+
+describe('removed Chatbox AI persisted defaults', () => {
+  it('drops persisted Chatbox AI default model selections', () => {
+    const parsed = SettingsSchema.parse({
+      ...createDefaultSettings(),
+      defaultChatModel: { provider: 'chatbox-ai', model: 'chatboxai-4' },
+      threadNamingModel: { provider: 'chatbox-ai', model: 'chatboxai-3.5' },
+      ocrModel: { provider: 'chatbox-ai', model: 'chatbox-ocr-1' },
+      defaultEmbeddingModel: { provider: 'chatbox-ai', model: 'text-embedding-3-small' },
+    })
+
+    expect(parsed.defaultChatModel).toBeUndefined()
+    expect(parsed.threadNamingModel).toBeUndefined()
+    expect(parsed.ocrModel).toBeUndefined()
+    expect(parsed.defaultEmbeddingModel).toBeUndefined()
+  })
+
+  it('keeps BYOK default model selections', () => {
+    const parsed = SettingsSchema.parse({
+      ...createDefaultSettings(),
+      defaultChatModel: { provider: 'openai', model: 'gpt-5.4' },
+    })
+
+    expect(parsed.defaultChatModel).toEqual({ provider: 'openai', model: 'gpt-5.4' })
+  })
+
+  it('clears a legacy Chatbox AI session provider and its model id at read time', () => {
+    const parsed = sanitizeSessionSettings(
+      SessionSettingsSchema.parse({ provider: 'chatbox-ai', modelId: 'chatboxai-4' })
+    )
+
+    expect(parsed.provider).toBeUndefined()
+    expect(parsed.modelId).toBeUndefined()
+  })
+
+  it('normalizes a legacy Chatbox AI document parser to local', () => {
+    expect(DocumentParserConfigSchema.parse({ type: 'chatbox-ai' })).toEqual({ type: 'local' })
   })
 })

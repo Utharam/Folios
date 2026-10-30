@@ -158,13 +158,8 @@ export function RouteComponent() {
   const [running, setRunning] = useState(false)
   const runningRef = useRef(false)
 
-  const licenseKey = settings.licenseKey
-  const chatboxAIAutoText = licenseKey ? t('Auto (Use Chatbox AI)')! : t('None')!
+  const chatboxAIAutoText = t('None')!
 
-  const chatboxImageGroups = useMemo(
-    () => imageModelGroups.filter((group) => group.providerId === ModelProviderEnum.ChatboxAI),
-    [imageModelGroups]
-  )
   const customImageGroups = useMemo(
     () => imageModelGroups.filter((group) => group.providerId !== ModelProviderEnum.ChatboxAI),
     [imageModelGroups]
@@ -243,15 +238,9 @@ export function RouteComponent() {
       ...applyAllPresetsSettings(),
       extension: applyAllPresetsExtension(current),
     })
-    const firstChatboxImage = imageModelGroups.find((group) => group.providerId === ModelProviderEnum.ChatboxAI)
-      ?.models[0]
-    if (firstChatboxImage) {
-      setPictureModel(ModelProviderEnum.ChatboxAI, firstChatboxImage.modelId)
-    } else {
-      lastUsedModelStore.setState({ picture: undefined })
-    }
+    lastUsedModelStore.setState({ picture: undefined })
     setResults(idleResults())
-  }, [imageModelGroups, setPictureModel, setSettings])
+  }, [setSettings])
 
   const setModelSlot = useCallback(
     (slotId: ModelSlotId, provider?: string, model?: string) => {
@@ -357,9 +346,7 @@ export function RouteComponent() {
                 parser={parser}
                 search={search}
                 picture={picture}
-                chatboxImageGroups={chatboxImageGroups}
                 customImageGroups={customImageGroups}
-                licenseKey={licenseKey}
                 chatboxAIAutoText={chatboxAIAutoText}
                 running={running}
                 onTest={() => void testSlot(slotId)}
@@ -434,9 +421,7 @@ function SlotCard(props: {
   parser: DocumentParserType
   search: WebSearchProviderValue
   picture?: { provider: string; modelId: string }
-  chatboxImageGroups: ImageModelGroup[]
   customImageGroups: ImageModelGroup[]
-  licenseKey?: string
   chatboxAIAutoText: string
   running: boolean
   onTest: () => void
@@ -450,7 +435,7 @@ function SlotCard(props: {
   const Icon = SLOT_ICONS[props.slotId]
   const modelSlot = isModelSlot(props.slotId) ? props.slotId : undefined
   const selection = modelSlot ? getSlotModelRef(modelSlot, settings) : undefined
-  const autoText = autoTextForSlot(props.slotId, props.licenseKey, t, props.chatboxAIAutoText)
+  const autoText = autoTextForSlot(props.slotId, t, props.chatboxAIAutoText)
   const modelText = displayTextForSlot(props, autoText, t)
 
   return (
@@ -574,7 +559,7 @@ function SlotSelector(
 
   if (props.slotId === 'parser') {
     const options = withCurrentOption(
-      ['chatbox-ai', ...customParserTypes(parserHost())].map((value) => ({
+      customParserTypes(parserHost()).map((value) => ({
         value,
         label: t(PARSER_OPTION_LABELS[value]),
       })),
@@ -611,7 +596,7 @@ function SlotSelector(
   }
 
   if (props.slotId === 'image') {
-    const groups = [...props.chatboxImageGroups, ...props.customImageGroups]
+    const groups = props.customImageGroups
     return (
       <ImageModelSelect
         position="bottom-start"
@@ -713,15 +698,10 @@ function isModelSlot(slotId: ModelRigSlotId): slotId is ModelSlotId {
   return slotId === 'llm' || slotId === 'fast' || slotId === 'ocr' || slotId === 'embedding' || slotId === 'rerank'
 }
 
-function autoTextForSlot(
-  slotId: ModelRigSlotId,
-  licenseKey: string | undefined,
-  t: (key: string) => string,
-  chatboxAIAutoText: string
-) {
+function autoTextForSlot(slotId: ModelRigSlotId, t: (key: string) => string, chatboxAIAutoText: string) {
   if (slotId === 'llm') return t('Auto (Use Last Used)')
   if (slotId === 'fast') return t('Auto (Use Chat Model)')
-  if (slotId === 'image') return licenseKey ? t('Chatbox AI / Image model') : t('None')
+  if (slotId === 'image') return t('None')
   return chatboxAIAutoText
 }
 
@@ -732,7 +712,7 @@ function displayTextForSlot(props: Parameters<typeof SlotCard>[0], autoText: str
   }
   if (props.slotId === 'image') {
     if (!props.picture) return autoText
-    const groups = [...props.chatboxImageGroups, ...props.customImageGroups]
+    const groups = props.customImageGroups
     const group = groups.find((item) => item.providerId === props.picture?.provider)
     const model = group?.models.find((item) => item.modelId === props.picture?.modelId)
     return `${group?.label || props.picture.provider} / ${model?.displayName || props.picture.modelId}`

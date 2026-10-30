@@ -50,19 +50,13 @@ export function effectiveParserType(settings: Settings, platformDefault: Documen
   return type
 }
 
-export function customParserTypes(host: { isDesktopLike: boolean; isMobile: boolean }): DocumentParserType[] {
-  const types: DocumentParserType[] = []
-  if (host.isDesktopLike || host.isMobile) types.push('local')
+export function customParserTypes(host: { isDesktopLike: boolean }): DocumentParserType[] {
+  const types: DocumentParserType[] = ['local']
   if (host.isDesktopLike) types.push('mineru')
   return types
 }
 
-export function isSlotPresetOn(
-  slotId: ModelRigSlotId,
-  settings: Settings,
-  picture?: PictureRef,
-  parserDefault: DocumentParserType = PARSER_CUSTOM_FALLBACK
-): boolean {
+export function isSlotPresetOn(slotId: ModelRigSlotId, settings: Settings, picture?: PictureRef): boolean {
   switch (slotId) {
     case 'llm':
       return isAutoOrChatbox(settings.defaultChatModel)
@@ -75,13 +69,14 @@ export function isSlotPresetOn(
     case 'rerank':
       return isAutoOrChatbox(settings.defaultRerankModel)
     case 'parser':
-      return effectiveParserType(settings, parserDefault) === 'chatbox-ai'
+      // Chatbox AI cloud parsing is no longer a selectable parser preset.
+      return false
     case 'search':
       // Chatbox's licensed "build-in" search is no longer a selectable provider;
       // every search provider is now user-configured (BYOK).
       return false
     case 'image':
-      return !picture || isChatboxProvider(picture.provider)
+      return !picture
     case 'asr':
     case 'tts':
       return false
@@ -146,7 +141,7 @@ export function applyAllPresetsExtension(settings: Settings): Settings['extensio
     ...settings.extension,
     documentParser: {
       ...settings.extension.documentParser,
-      type: 'chatbox-ai',
+      type: 'local',
     },
     webSearch: {
       ...settings.extension.webSearch,

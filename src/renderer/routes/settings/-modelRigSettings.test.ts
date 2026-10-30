@@ -80,41 +80,37 @@ describe('model rig slot settings', () => {
     expect(getSlotModelRef('fast', saved)).toBeUndefined()
   })
 
-  test('parser presets follow the Chatbox-built-in parser; search is always custom', () => {
+  test('parser and search have no Chatbox presets', () => {
     expect(isSlotPresetOn('parser', settings())).toBe(false)
-    expect(isSlotPresetOn('parser', settings(), undefined, 'chatbox-ai')).toBe(true)
     expect(
       isSlotPresetOn(
         'parser',
         settings({ extension: { webSearch: { provider: 'bing' }, documentParser: { type: 'chatbox-ai' } } })
       )
-    ).toBe(true)
+    ).toBe(false)
     expect(
       isSlotPresetOn(
         'parser',
-        settings({ extension: { webSearch: { provider: 'bing' }, documentParser: { type: 'local' } } }),
-        undefined,
-        'chatbox-ai'
+        settings({ extension: { webSearch: { provider: 'bing' }, documentParser: { type: 'local' } } })
       )
     ).toBe(false)
     expect(isSlotPresetOn('search', settings())).toBe(false)
     expect(isSlotPresetOn('search', settings({ extension: { webSearch: { provider: 'tavily' } } }))).toBe(false)
   })
 
-  test('unset parser type follows the platform default', () => {
-    expect(effectiveParserType(settings(), 'chatbox-ai')).toBe('chatbox-ai')
+  test('unset parser type follows the local platform default', () => {
     expect(effectiveParserType(settings(), 'local')).toBe('local')
-    expect(customParserTypes({ isDesktopLike: false, isMobile: false })).toEqual([])
-    expect(customParserTypes({ isDesktopLike: true, isMobile: false })).toEqual(['local', 'mineru'])
+    expect(customParserTypes({ isDesktopLike: false })).toEqual(['local'])
+    expect(customParserTypes({ isDesktopLike: true })).toEqual(['local', 'mineru'])
   })
 
-  test('image preset follows a missing or Chatbox last-used picture model', () => {
+  test('image preset only follows a missing picture model', () => {
     expect(isSlotPresetOn('image', settings())).toBe(true)
-    expect(isSlotPresetOn('image', settings(), { provider: ModelProviderEnum.ChatboxAI, modelId: 'flux' })).toBe(true)
+    expect(isSlotPresetOn('image', settings(), { provider: ModelProviderEnum.ChatboxAI, modelId: 'flux' })).toBe(false)
     expect(isSlotPresetOn('image', settings(), { provider: 'openai', modelId: 'gpt-image-1' })).toBe(false)
   })
 
-  test('applying Chatbox presets clears custom models and restores the built-in parser only', () => {
+  test('applying Chatbox presets clears custom models and restores local parsing only', () => {
     const current = settings({
       defaultChatModel: { provider: 'openai', model: 'gpt-4.1' },
       extension: {
@@ -133,7 +129,7 @@ describe('model rig slot settings', () => {
     // The licensed Chatbox "build-in" search provider no longer exists; presets
     // reset the search provider to the keyless app default instead.
     expect(applyAllPresetsExtension(current).webSearch.provider).toBe('bing')
-    expect(applyAllPresetsExtension(current).documentParser?.type).toBe('chatbox-ai')
+    expect(applyAllPresetsExtension(current).documentParser?.type).toBe('local')
     expect(applyAllPresetsExtension(current).webSearch.tavilyApiKey).toBe('secret')
   })
 

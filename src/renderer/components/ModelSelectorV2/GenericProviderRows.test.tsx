@@ -13,20 +13,23 @@ vi.mock('./ProviderRowHeader', () => ({
   ProviderRowHeader: ({ provider }: { provider: { name: string } }) => <header>{provider.name}</header>,
 }))
 
-const provider = { id: ModelProviderEnum.ChatboxAI, name: 'Chatbox AI' }
+const chatboxProvider = { id: ModelProviderEnum.ChatboxAI, name: 'Chatbox AI' }
+const openaiProvider = { id: ModelProviderEnum.OpenAI, name: 'OpenAI' }
 const model = { modelId: 'cached-chat', nickname: 'Cached Chat' }
 const noop = () => undefined
 
-function renderRows(favoriteOnly: boolean, hasChatboxCatalog: boolean, withByok = false) {
+function renderRows(favoriteOnly: boolean, withByok = false) {
   return renderToStaticMarkup(
     <GenericProviderRows
       favoriteOnly={favoriteOnly}
-      hasChatboxCatalog={hasChatboxCatalog}
       genericProviders={[
-        { ...provider, models: [model] },
-        ...(withByok ? [{ id: 'custom', name: 'Custom', models: [{ modelId: 'byok-chat' }] }] : []),
+        { ...chatboxProvider, isCustom: false, models: [model] },
+        ...(withByok ? [{ ...openaiProvider, isCustom: false, models: [{ modelId: 'byok-chat' }] }] : []),
       ]}
-      favoritedModels={[{ provider, model }]}
+      favoritedModels={[
+        { provider: chatboxProvider, model },
+        { provider: openaiProvider, model: { modelId: 'byok-chat' } },
+      ]}
       collapsedProviders={{}}
       search=""
       isMobile={false}
@@ -42,20 +45,16 @@ function renderRows(favoriteOnly: boolean, hasChatboxCatalog: boolean, withByok 
   )
 }
 
-describe('Chatbox AI cached model rows', () => {
-  it.each([false, true])('renders cached models without a catalog, favoriteOnly=%s', (favoriteOnly) => {
-    const html = renderRows(favoriteOnly, false)
-    expect(html).toContain('Cached Chat')
-    expect(html).not.toContain('BYOK')
+describe('GenericProviderRows', () => {
+  it.each([false, true])('never renders a Chatbox AI row, favoriteOnly=%s', (favoriteOnly) => {
+    const html = renderRows(favoriteOnly)
+    expect(html).not.toContain('Cached Chat')
+    expect(html).not.toContain('Chatbox AI')
   })
 
-  it.each([false, true])('leaves catalog-backed models to catalog rows, favoriteOnly=%s', (favoriteOnly) => {
-    expect(renderRows(favoriteOnly, true)).not.toContain('Cached Chat')
-  })
-
-  it('places the BYOK section after cached Chatbox models', () => {
-    const html = renderRows(false, false, true)
-    expect(html.indexOf('Cached Chat')).toBeLessThan(html.indexOf('BYOK'))
-    expect(html.indexOf('BYOK')).toBeLessThan(html.indexOf('byok-chat'))
+  it('renders the remaining BYOK provider when Chatbox AI is also passed', () => {
+    const html = renderRows(false, true)
+    expect(html).toContain('byok-chat')
+    expect(html).not.toContain('Chatbox AI')
   })
 })

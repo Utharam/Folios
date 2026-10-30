@@ -37,8 +37,8 @@ const compactionService = new CompactionService({
   settings: settingsService,
   policy: {
     async measure({ sessionId, header: session, sessionSettings, globalSettings, pendingMessage, requestOverhead }) {
-      const providerId = session.settings?.provider ?? globalSettings.defaultChatModel?.provider
-      const modelId = session.settings?.modelId ?? globalSettings.defaultChatModel?.model
+      const providerId = sessionSettings.provider ?? globalSettings.defaultChatModel?.provider
+      const modelId = sessionSettings.modelId ?? globalSettings.defaultChatModel?.model
       if (!modelId) return null
 
       try {

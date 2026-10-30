@@ -936,6 +936,62 @@ describe('migrateStorage test', () => {
     expect(data.get(StorageKey.ConfigVersion)).toBe(15)
   })
 
+  it('does not re-inject Chatbox AI when upgrading legacy chat session settings', async () => {
+    const { RowBackedSessionRepository, SessionRowWriteQueue } = await import('@chatbox/core/application/session')
+    const { InMemorySessionRecordStore, InMemorySessionRowStore, InMemorySessionRepository } = await import(
+      '@chatbox/core/testing'
+    )
+    const records = new InMemorySessionRecordStore()
+    const rows = new InMemorySessionRowStore()
+    const repository = new RowBackedSessionRepository({
+      records,
+      rows,
+      writes: new SessionRowWriteQueue((_id, run) => run()),
+    })
+    await repository.initialize()
+    const sessions = [
+      {
+        id: 'legacy-chatbox-session',
+        type: 'chat',
+        name: 'Legacy Chatbox',
+        messages: [],
+        settings: { aiProvider: 'chatbox-ai', model: 'chatboxai-4' },
+      },
+    ]
+    const data = new Map<string, unknown>([
+      [StorageKey.ConfigVersion, 7],
+      [StorageKey.ChatSessions, sessions],
+      [StorageKey.Settings, { aiProvider: 'chatbox-ai', model: 'chatboxai-4' }],
+    ])
+    vi.spyOn(currentPlatform, 'getSessionMetaStorage').mockReturnValue(new InMemorySessionRepository().meta as never)
+    const { migrateOnData } = await import('@/stores/migration')
+    await migrateOnData(
+      {
+        getData: async <T>(key: string, fallback: T): Promise<T> => (data.get(key) as T | undefined) ?? fallback,
+        setData: async (key, value) => {
+          data.set(key, value)
+        },
+        setAll: async (values) => {
+          for (const [key, value] of Object.entries(values)) data.set(key, value)
+        },
+        getSessionHeader: async (id) => {
+          const record = await records.getRecord(id)
+          if (!record) return null
+          return { id: record.id, name: record.name, type: record.type, settings: record.settings }
+        },
+        importSession: (value) => records.setRecord(value),
+        updateSessionSettings: (id, settings) => repository.upgradeLegacySessionSettings(id, settings),
+        openMessages: vi.fn(async () => {
+          throw new Error('Settings upgrades must not read messages')
+        }),
+      },
+      false
+    )
+    const header = (await repository.getSessionHeader('legacy-chatbox-session'))?.header
+    expect(header?.settings?.provider).toBeUndefined()
+    expect(header?.settings?.modelId).toBeUndefined()
+  })
+
   it('retries picture upgrades without duplicating records and reads each pending user by identity', async () => {
     const { InMemorySessionRepository } = await import('@chatbox/core/testing')
     const { migrateOnData } = await import('@/stores/migration')
@@ -982,7 +1038,12 @@ describe('migrateStorage test', () => {
         data.set(key, value)
       },
       setAll: async () => {},
-      getSessionHeader: async () => ({ id: 'picture', name: 'Pictures', type: 'picture' as const }),
+      getSessionHeader: async () => ({
+        id: 'picture',
+        name: 'Pictures',
+        type: 'picture' as const,
+        settings: { provider: 'chatbox-ai', modelId: 'DALL-E-3' },
+      }),
       importSession: vi.fn(async () => {}),
       updateSessionSettings: vi.fn(async () => {}),
       openMessages: async () => ({
@@ -999,6 +1060,7 @@ describe('migrateStorage test', () => {
     expect(records.size).toBe(2)
     const [first, second] = [...records.values()]
     expect(first.prompt).toBe('First prompt')
+    expect(first.model).toEqual({ provider: '', modelId: '' })
     expect(second).toMatchObject({ prompt: 'Second prompt', parentIds: [first.id] })
     expect(read.mock.calls.map(([id]) => id)).toEqual(['u1', 'u2', 'u1', 'u2'])
     expect(input.importSession).not.toHaveBeenCalled()

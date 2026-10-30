@@ -36,6 +36,10 @@ import { RouteComponent as SettingsMcpRouteComponent } from '@/routes/settings/m
 import { RouteComponent as SettingsProviderProviderIdRouteComponent } from '@/routes/settings/provider/$providerId'
 import { RouteComponent as SettingsProviderIndexRouteComponent } from '@/routes/settings/provider/index'
 import { RouteComponent as SettingsProviderRouteRouteComponent } from '@/routes/settings/provider/route'
+import {
+  ChatboxAIProviderSettingsRedirect,
+  ChatboxAISettingsRedirect,
+} from '@/routes/settings/-legacy-redirects'
 import { SettingsRoot } from '@/routes/settings/route'
 import { RouteComponent as SettingsSkillsRouteComponent } from '@/routes/settings/skills'
 import { RouteComponent as SettingsWebSearchRouteComponent } from '@/routes/settings/web-search'
@@ -55,6 +59,12 @@ const SettingsIndexRoute = createRoute({
 const SettingsGeneralRoute = createRoute({
   component: SettingsGeneralRouteComponent,
   path: '/settings/general',
+  getParentRoute: () => RootRoute,
+})
+
+const SettingsChatboxAILegacyRoute = createRoute({
+  component: ChatboxAISettingsRedirect,
+  path: '/settings/chatbox-ai',
   getParentRoute: () => RootRoute,
 })
 
@@ -166,6 +176,12 @@ const SettingsProviderIndexRoute = createRoute({
   getParentRoute: () => SettingsProviderRouteRoute,
 })
 
+const SettingsProviderChatboxAILegacyRoute = createRoute({
+  component: ChatboxAIProviderSettingsRedirect,
+  path: '/chatbox-ai',
+  getParentRoute: () => SettingsProviderRouteRoute,
+})
+
 const SettingsProviderProviderIdRoute = createRoute({
   component: SettingsProviderProviderIdRouteComponent,
   path: '/$providerId',
@@ -174,12 +190,14 @@ const SettingsProviderProviderIdRoute = createRoute({
 
 SettingsProviderRouteRoute.addChildren([
   SettingsProviderIndexRoute,
+  SettingsProviderChatboxAILegacyRoute,
   SettingsProviderProviderIdRoute,
 ])
 
 const routeTree = RootRoute.addChildren([
   SettingsIndexRoute,
   SettingsGeneralRoute,
+  SettingsChatboxAILegacyRoute,
   SettingsAppearanceRoute,
   SettingsDataRoute,
   SettingsAdvancedRoute,
