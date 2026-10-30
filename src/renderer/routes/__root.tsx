@@ -67,6 +67,7 @@ import ClientNotificationWindow from '@/pages/ClientNotificationWindow'
 import PictureDialog from '@/pages/PictureDialog'
 import RemoteDialogWindow from '@/pages/RemoteDialogWindow'
 import SearchDialog from '@/pages/SearchDialog'
+import PwaUpdateToast from '@/components/pwa/PwaUpdateToast'
 import platform from '@/platform'
 import { getSettingsSearchParam, navigateToDynamicPath, router } from '@/router'
 import Sidebar from '@/Sidebar'
@@ -473,6 +474,7 @@ function Root() {
       {/* 没有配置模型时的欢迎弹窗 */}
       {/* <WelcomeDialog /> */}
       <Toasts /> {/* mui */}
+      <PwaUpdateToast />
       <ErrorBoundary name="settings-modal" fallback={SettingsModalErrorFallback}>
         <SettingsModal />
       </ErrorBoundary>
