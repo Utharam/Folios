@@ -16,12 +16,9 @@ export type WebSearchConfigurationIssue =
   | 'searxng-instance'
 
 export function getWebSearchConfigurationIssue(
-  configuration: WebSearchConfiguration,
-  licenseKey?: string
+  configuration: WebSearchConfiguration
 ): WebSearchConfigurationIssue | null {
   switch (configuration.provider) {
-    case 'build-in':
-      return licenseKey ? null : 'chatbox-ai-sign-in'
     case 'tavily':
       return configuration.tavilyApiKey ? null : 'tavily-api-key'
     case 'bocha':

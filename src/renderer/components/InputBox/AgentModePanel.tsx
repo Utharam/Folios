@@ -219,7 +219,6 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
   // Web Search state
   const webSearchProvider = useSettingsStore((s) => s.extension.webSearch.provider)
   const setSettings = useSettingsStore((s) => s.setSettings)
-  const licenseKey = useSettingsStore((s) => s.licenseKey)
   const tavilyApiKey = useSettingsStore((s) => s.extension.webSearch.tavilyApiKey)
   const bochaApiKey = useSettingsStore((s) => s.extension.webSearch.bochaApiKey)
   const queritApiKey = useSettingsStore((s) => s.extension.webSearch.queritApiKey)
@@ -227,16 +226,13 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
   const webSearchProviderLabel =
     WEB_SEARCH_PROVIDERS.find((p) => p.value === webSearchProvider)?.label ?? webSearchProvider
   const webSearchConfigurationIssue = webBrowsingMode
-    ? getWebSearchConfigurationIssue(
-        {
-          provider: webSearchProvider,
-          tavilyApiKey,
-          bochaApiKey,
-          queritApiKey,
-          searxngBaseUrl,
-        },
-        licenseKey
-      )
+    ? getWebSearchConfigurationIssue({
+        provider: webSearchProvider,
+        tavilyApiKey,
+        bochaApiKey,
+        queritApiKey,
+        searxngBaseUrl,
+      })
     : null
 
   const memory = useAgentMemorySettings({
@@ -253,13 +249,16 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
   const isProviderAvailable = useCallback(
     (provider: WebSearchProviderValue) => {
       return (
-        getWebSearchConfigurationIssue(
-          { provider, tavilyApiKey, bochaApiKey, queritApiKey, searxngBaseUrl },
-          licenseKey
-        ) === null
+        getWebSearchConfigurationIssue({
+          provider,
+          tavilyApiKey,
+          bochaApiKey,
+          queritApiKey,
+          searxngBaseUrl,
+        }) === null
       )
     },
-    [bochaApiKey, licenseKey, queritApiKey, searxngBaseUrl, tavilyApiKey]
+    [bochaApiKey, queritApiKey, searxngBaseUrl, tavilyApiKey]
   )
 
   // MCP state

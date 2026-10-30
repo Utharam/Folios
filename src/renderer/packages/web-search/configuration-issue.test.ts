@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { getWebSearchConfigurationIssue } from './configuration-issue'
+import { WEB_SEARCH_PROVIDERS } from './constants'
 
 describe('getWebSearchConfigurationIssue', () => {
-  it('requires sign-in only for the built-in provider without a license', () => {
-    expect(getWebSearchConfigurationIssue({ provider: 'build-in' })).toBe('chatbox-ai-sign-in')
-    expect(getWebSearchConfigurationIssue({ provider: 'build-in' }, 'license-key')).toBeNull()
+  it('does not allow the removed Chatbox built-in search provider', () => {
+    const values: string[] = WEB_SEARCH_PROVIDERS.map((provider) => provider.value)
+    expect(values).not.toContain('build-in')
     expect(getWebSearchConfigurationIssue({ provider: 'bing' })).toBeNull()
   })
 

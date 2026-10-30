@@ -34,6 +34,7 @@ test('offers an update and applies it only after the user accepts', () => {
     expect.objectContaining({ action: expect.objectContaining({ label: 'Reload' }) })
   )
   expect(updateServiceWorker).not.toHaveBeenCalled()
-  toast.mock.calls[0][1].action.onClick()
+  const options = toast.mock.calls[0][1] as { action: { onClick: () => void } }
+  options.action.onClick()
   expect(updateServiceWorker).toHaveBeenCalledWith(true)
 })

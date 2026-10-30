@@ -5,7 +5,6 @@ import {
   type CopilotDetail,
   createMessage,
   type ImageSource,
-  ModelProviderEnum,
   type Message,
   type SessionHeader,
   type SessionSettings,
@@ -35,7 +34,6 @@ import useVersion from '@/hooks/useVersion'
 import * as remote from '@/packages/remote'
 import { router } from '@/router'
 import { useAuthInfoStore } from '@/stores/authInfoStore'
-import { resolveChatboxLicenseDefaultModel } from '@/stores/defaultChatModel'
 import { lastUsedModelStore } from '@/stores/lastUsedModelStore'
 import { getHasCompletedFirstSuccessfulChat } from '@/stores/firstSuccessfulChat'
 import { getSessionAgentModeEntry } from '@/stores/session/agent-mode'
@@ -53,11 +51,6 @@ const scenarioAgentModeOff = {
   locked: false,
   lockReason: null,
 } satisfies AgentModeEntry
-
-const firstChatScenarioDefaultModel = {
-  provider: ModelProviderEnum.ChatboxAI,
-  modelId: 'chatboxai-3.5',
-} satisfies Pick<SessionSettings, 'provider' | 'modelId'>
 
 export const Route = createFileRoute('/')({
   component: Index,
@@ -93,7 +86,7 @@ function Index() {
     const settings = settingsStore.getState().getSettings()
     const model = settings.defaultChatModel
       ? { provider: settings.defaultChatModel.provider, modelId: settings.defaultChatModel.model }
-      : lastUsedModelStore.getState().chat || resolveChatboxLicenseDefaultModel(settings)
+      : lastUsedModelStore.getState().chat
     return { id: 'new', name: 'Untitled', type: 'chat', threadName: '', settings: { ...model } }
   })
   const [systemPrompt, setSystemPrompt] = useState(() => settingsStore.getState().defaultPrompt || '')
@@ -101,27 +94,18 @@ function Index() {
   const [forceShowNewUserScenarioCards, setForceShowNewUserScenarioCards] = useState(
     getForceShowNewUserScenarioCardsFlag
   )
-  const hasUserSelectedModelRef = useRef(false)
 
   const { providers } = useProviders()
   const defaultChatModel = useSettingsStore((s) => s.defaultChatModel)
-  const hasLicense = useSettingsStore((s) => Boolean(s.licenseKey))
-  const licenseKey = useSettingsStore((s) => s.licenseKey)
-  const licenseDetail = useSettingsStore((s) => s.licenseDetail)
-  const licensePlanName = useSettingsStore((s) => s.licensePlanName)
-  const hasExpiredLicense = useSettingsStore((s) => s.hasExpiredLicense)
   const isLoggedIn = useAuthInfoStore((s) => Boolean(s.accessToken && s.refreshToken))
   const { isExceeded, isExceededResolved } = useVersion()
   const welcomeCardMode = useMemo(
     () =>
       getHomeWelcomeCardMode({
         providerCount: providers.length,
-        isLoggedIn,
-        hasLicense,
-        hasExpiredLicense,
         hideForStoreReview: isExceeded || !isExceededResolved,
       }),
-    [providers.length, isLoggedIn, hasLicense, hasExpiredLicense, isExceeded, isExceededResolved]
+    [providers.length, isExceeded, isExceededResolved]
   )
 
   const selectedModel = useMemo(() => {
@@ -158,61 +142,22 @@ function Index() {
 
   useEffect(() => {
     setSession((old) => {
-      if (
-        hasCompletedFirstSuccessfulChat === false &&
-        isLoggedIn &&
-        !session.copilotId &&
-        !hasUserSelectedModelRef.current
-      ) {
-        if (
-          old.settings?.provider === firstChatScenarioDefaultModel.provider &&
-          old.settings?.modelId === firstChatScenarioDefaultModel.modelId
-        ) {
-          return old
-        }
-        return {
-          ...old,
-          settings: {
-            ...(old.settings || {}),
-            ...firstChatScenarioDefaultModel,
-          },
-        }
-      }
       if (old.settings?.provider && old.settings?.modelId) {
         return old
       }
-      const defaultModel = defaultChatModel
-        ? {
-            provider: defaultChatModel.provider,
-            modelId: defaultChatModel.model,
-          }
-        : resolveChatboxLicenseDefaultModel({
-            licenseKey,
-            hasExpiredLicense,
-            licenseDetail,
-            licensePlanName,
-          })
-      if (!defaultModel) {
+      if (!defaultChatModel) {
         return old
       }
       return {
         ...old,
         settings: {
           ...(old.settings || {}),
-          ...defaultModel,
+          provider: defaultChatModel.provider,
+          modelId: defaultChatModel.model,
         },
       }
     })
-  }, [
-    defaultChatModel,
-    hasCompletedFirstSuccessfulChat,
-    hasExpiredLicense,
-    isLoggedIn,
-    licenseDetail,
-    licenseKey,
-    licensePlanName,
-    session.copilotId,
-  ])
+  }, [defaultChatModel])
 
   const { copilots: myCopilots } = useMyCopilots()
   const { copilots: remoteCopilots } = useRemoteCopilotsByCursor({ limit: 10 })
@@ -393,7 +338,7 @@ function Index() {
       trackJkClickEvent(JK_EVENTS.LEAD_CHAT_CARD_CLICK, {
         pageName: JK_PAGE_NAMES.CHAT_PAGE,
         content: t(scenario.titleKey),
-        contentType: session.settings?.modelId ?? firstChatScenarioDefaultModel.modelId,
+        contentType: session.settings?.modelId,
       })
       const assistantMessage = createMessage('assistant', '')
       assistantMessage.generating = true
@@ -414,7 +359,6 @@ function Index() {
   )
 
   const onSelectModel = useCallback((p: string, m: string) => {
-    hasUserSelectedModelRef.current = true
     setSession((old) => ({
       ...old,
       settings: {
@@ -501,11 +445,7 @@ function Index() {
             {welcomeCardMode !== 'none' && (
               <Box className="pointer-events-none absolute left-0 right-0 z-10" style={{ bottom: '100%' }} mb="sm">
                 <Box className={paddedContentColumnClassName(widthFull)}>
-                  <ChatboxWelcomeCard
-                    mode={welcomeCardMode}
-                    pageName={JK_PAGE_NAMES.CHAT_PAGE}
-                    className="pointer-events-auto w-full"
-                  />
+                  <ChatboxWelcomeCard mode={welcomeCardMode} className="pointer-events-auto w-full" />
                 </Box>
               </Box>
             )}

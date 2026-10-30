@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/stores/settingActions', () => ({
   getExtensionSettings: vi.fn(),
   getLanguage: vi.fn(() => 'en'),
-  getLicenseKey: vi.fn(() => 'test-license-key'),
 }))
 
 // Mock the search providers to avoid actual network calls
@@ -47,16 +46,6 @@ vi.mock('./searxng', async (importOriginal) => {
       search = vi.fn().mockImplementation(async () => ({
         items: [{ title: `SearXNG Result ${this.baseUrl}`, snippet: 'test', link: 'https://example.com' }],
       }))
-    },
-  }
-})
-
-vi.mock('./chatbox-search', () => {
-  return {
-    ChatboxSearch: class {
-      search = vi.fn().mockResolvedValue({
-        items: [{ title: 'Chatbox Result', snippet: 'test', link: 'https://example.com' }],
-      })
     },
   }
 })
@@ -161,6 +150,16 @@ describe('webSearchExecutor', () => {
     } as ReturnType<typeof getExtensionSettings>)
 
     await expect(webSearchExecutor({ query: 'provider failure' }, {})).rejects.toThrow('Tavily unavailable')
+  })
+
+  it('rejects the removed Chatbox "build-in" search provider', async () => {
+    mockGetExtensionSettings.mockReturnValue({
+      webSearch: { provider: 'build-in' },
+    } as unknown as ReturnType<typeof getExtensionSettings>)
+
+    await expect(webSearchExecutor({ query: 'legacy provider' }, {})).rejects.toThrow(
+      'Unsupported search provider: build-in'
+    )
   })
 })
 

@@ -18,7 +18,7 @@ function settings(overrides: Partial<Settings> = {}): Settings {
   return {
     extension: {
       webSearch: {
-        provider: 'build-in',
+        provider: 'bing',
       },
     },
     ...overrides,
@@ -80,7 +80,7 @@ describe('model rig slot settings', () => {
     expect(getSlotModelRef('fast', saved)).toBeUndefined()
   })
 
-  test('parser and search presets follow the Chatbox-built-in values', () => {
+  test('parser presets follow the Chatbox-built-in parser; search is always custom', () => {
     expect(isSlotPresetOn('parser', settings())).toBe(false)
     expect(isSlotPresetOn('parser', settings(), undefined, 'chatbox-ai')).toBe(true)
     expect(
@@ -97,7 +97,7 @@ describe('model rig slot settings', () => {
         'chatbox-ai'
       )
     ).toBe(false)
-    expect(isSlotPresetOn('search', settings())).toBe(true)
+    expect(isSlotPresetOn('search', settings())).toBe(false)
     expect(isSlotPresetOn('search', settings({ extension: { webSearch: { provider: 'tavily' } } }))).toBe(false)
   })
 
@@ -114,7 +114,7 @@ describe('model rig slot settings', () => {
     expect(isSlotPresetOn('image', settings(), { provider: 'openai', modelId: 'gpt-image-1' })).toBe(false)
   })
 
-  test('applying Chatbox presets clears custom models and restores built-in parser and search', () => {
+  test('applying Chatbox presets clears custom models and restores the built-in parser only', () => {
     const current = settings({
       defaultChatModel: { provider: 'openai', model: 'gpt-4.1' },
       extension: {
@@ -130,7 +130,9 @@ describe('model rig slot settings', () => {
       defaultEmbeddingModel: undefined,
       defaultRerankModel: undefined,
     })
-    expect(applyAllPresetsExtension(current).webSearch.provider).toBe('build-in')
+    // The licensed Chatbox "build-in" search provider no longer exists; presets
+    // reset the search provider to the keyless app default instead.
+    expect(applyAllPresetsExtension(current).webSearch.provider).toBe('bing')
     expect(applyAllPresetsExtension(current).documentParser?.type).toBe('chatbox-ai')
     expect(applyAllPresetsExtension(current).webSearch.tavilyApiKey).toBe('secret')
   })
@@ -205,9 +207,9 @@ describe('model rig slot tests', () => {
     expect(pinged).toEqual(['openai/gpt-4.1'])
   })
 
-  test('web search built-in requires a license before it searches', async () => {
+  test('web search slot tests the configured provider without a license', async () => {
     const result = await runSlotTest('search', {
-      settings: settings(),
+      settings: settings({ extension: { webSearch: { provider: 'bing' } } }),
       configuredProviderIds: new Set(['openai']),
       hasLicense: false,
       isDesktopLike: true,
@@ -215,14 +217,13 @@ describe('model rig slot tests', () => {
       testMineru: async () => true,
       searchWeb: async () => undefined,
     })
-    expect(result.status).toBe('fail')
-    expect(result.error).toMatch(/not activated/i)
+    expect(result).toEqual({ status: 'ok', latencyMs: 0 })
   })
 
   test('local document parser passes without a network call', async () => {
     const result = await runSlotTest('parser', {
       settings: settings({
-        extension: { webSearch: { provider: 'build-in' }, documentParser: { type: 'local' } },
+        extension: { webSearch: { provider: 'bing' }, documentParser: { type: 'local' } },
       }),
       configuredProviderIds: new Set(),
       hasLicense: false,

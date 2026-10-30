@@ -4,7 +4,12 @@ import { WEB_SEARCH_PROVIDERS } from './constants'
 describe('WEB_SEARCH_PROVIDERS', () => {
   it('contains all expected provider values', () => {
     const values = WEB_SEARCH_PROVIDERS.map((p) => p.value)
-    expect(values).toEqual(['build-in', 'bing', 'tavily', 'bocha', 'querit', 'searxng'])
+    expect(values).toEqual(['bing', 'tavily', 'bocha', 'querit', 'searxng'])
+  })
+
+  it('does not offer the removed Chatbox built-in provider', () => {
+    const values = WEB_SEARCH_PROVIDERS.map((p) => p.value)
+    expect(values).not.toContain('build-in')
   })
 
   it('each provider has a non-empty label', () => {

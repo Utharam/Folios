@@ -6,7 +6,6 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
-import { JK_PAGE_NAMES } from '@/analytics/jk-events'
 import { rendererApplication } from '@/app/renderer-application'
 import MessageList, { type MessageListRef } from '@/components/chat/MessageList'
 import { ChatboxWelcomeCard } from '@/components/common/ChatboxWelcomeCard'
@@ -32,8 +31,6 @@ import {
 } from '@/packages/session-startup-recovery'
 import platform from '@/platform'
 import { showSessionArchiveUndo } from '@/presentation/session/session-archive-notification'
-import { useAuthInfoStore } from '@/stores/authInfoStore'
-import { applyChatboxLicenseDefaultModelToSession } from '@/stores/defaultChatModel'
 import { lastUsedModelStore } from '@/stores/lastUsedModelStore'
 import { useSessionAgentMode } from '@/stores/session/agent-mode'
 import { switchCurrentSession } from '@/stores/session/crud'
@@ -84,13 +81,7 @@ function RouteComponent() {
     if (searchTarget) clearSessionSearchTarget(searchTarget)
   }, [searchTarget])
   const { providers } = useProviders()
-  const licenseKey = useSettingsStore((s) => s.licenseKey)
-  const hasLicense = Boolean(licenseKey)
-  const licenseDetail = useSettingsStore((s) => s.licenseDetail)
-  const licensePlanName = useSettingsStore((s) => s.licensePlanName)
-  const hasExpiredLicense = useSettingsStore((s) => s.hasExpiredLicense)
   const autoScrollNewMessagesToTop = useSettingsStore((s) => s.autoScrollNewMessagesToTop)
-  const isLoggedIn = useAuthInfoStore((s) => Boolean(s.accessToken && s.refreshToken))
   const { isExceeded, isExceededResolved } = useVersion()
   const widthFull = useUIStore((s) => s.widthFull)
   const isSmallScreen = useIsSmallScreen()
@@ -111,29 +102,15 @@ function RouteComponent() {
     () =>
       getHomeWelcomeCardMode({
         providerCount: providers.length,
-        isLoggedIn,
-        hasLicense,
-        hasExpiredLicense,
         hideForStoreReview: isExceeded || !isExceededResolved,
       }),
-    [providers.length, isLoggedIn, hasLicense, hasExpiredLicense, isExceeded, isExceededResolved]
+    [providers.length, isExceeded, isExceededResolved]
   )
 
   const shouldShowTemplateWelcomeCard = useMemo(
     () => Boolean(currentSession && builtInTemplateSessionIds.has(currentSession.id) && welcomeCardMode !== 'none'),
     [currentSession, welcomeCardMode]
   )
-  const currentSessionWithDefaultModel = useMemo(() => {
-    if (!currentSession || !builtInTemplateSessionIds.has(currentSession.id)) {
-      return currentSession
-    }
-    return applyChatboxLicenseDefaultModelToSession(currentSession, {
-      licenseKey,
-      hasExpiredLicense,
-      licenseDetail,
-      licensePlanName,
-    })
-  }, [currentSession, hasExpiredLicense, licenseDetail, licenseKey, licensePlanName])
   const goHome = useCallback(() => {
     navigate({ to: '/', replace: true })
   }, [navigate])
@@ -149,15 +126,6 @@ function RouteComponent() {
       }
     }
   }, [currentSession?.settings, currentSession?.type, currentSession, setLastUsedChatModel])
-
-  useEffect(() => {
-    if (!currentSession || !currentSessionWithDefaultModel || currentSessionWithDefaultModel === currentSession) {
-      return
-    }
-    void rendererApplication.sessions.updateSessionHeader(currentSession.id, {
-      settings: currentSessionWithDefaultModel.settings,
-    })
-  }, [currentSession, currentSessionWithDefaultModel])
 
   const onSelectModel = useCallback(
     (provider: ModelProvider, modelId: string) => {
@@ -194,11 +162,6 @@ function RouteComponent() {
       if (!currentSession) {
         return
       }
-      if (currentSessionWithDefaultModel && currentSessionWithDefaultModel !== currentSession) {
-        await rendererApplication.sessions.updateSessionHeader(currentSession.id, {
-          settings: currentSessionWithDefaultModel.settings,
-        })
-      }
 
       if (currentSession.copilotId) {
         void remote
@@ -212,7 +175,7 @@ function RouteComponent() {
         onUserMessageReady,
       })
     },
-    [autoScrollNewMessagesToTop, currentSession, currentSessionWithDefaultModel]
+    [autoScrollNewMessagesToTop, currentSession]
   )
 
   const onClickSessionSettings = useCallback(() => {
@@ -233,14 +196,14 @@ function RouteComponent() {
   }, [])
 
   const model = useMemo(() => {
-    if (!currentSessionWithDefaultModel?.settings?.modelId || !currentSessionWithDefaultModel?.settings?.provider) {
+    if (!currentSession?.settings?.modelId || !currentSession?.settings?.provider) {
       return undefined
     }
     return {
-      provider: currentSessionWithDefaultModel.settings.provider,
-      modelId: currentSessionWithDefaultModel.settings.modelId,
+      provider: currentSession.settings.provider,
+      modelId: currentSession.settings.modelId,
     }
-  }, [currentSessionWithDefaultModel?.settings?.provider, currentSessionWithDefaultModel?.settings?.modelId])
+  }, [currentSession?.settings?.provider, currentSession?.settings?.modelId])
 
   const onArchiveBrokenSession = useCallback(async () => {
     try {
@@ -300,11 +263,7 @@ function RouteComponent() {
             // bottom: '100%' — positioned right above the parent box's top edge (like a tooltip anchoring upward)
             <Box className="pointer-events-none absolute left-0 right-0 z-10" style={{ bottom: '100%' }} mb="sm">
               <Box className={paddedContentColumnClassName(widthFull)}>
-                <ChatboxWelcomeCard
-                  mode={welcomeCardMode}
-                  pageName={JK_PAGE_NAMES.CHAT_PAGE}
-                  className="pointer-events-auto w-full"
-                />
+                <ChatboxWelcomeCard mode={welcomeCardMode} className="pointer-events-auto w-full" />
               </Box>
             </Box>
           )}

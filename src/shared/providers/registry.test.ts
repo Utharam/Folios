@@ -1,11 +1,14 @@
+import { ModelProviderEnum } from '../types'
 import { ModelProviderType } from 'src/shared/types/provider'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { getSystemProviders } from './registry'
+// Side-effect import: registers the built-in providers against the real registry.
+import './builtin-registration'
 import {
   clearProviderRegistry,
   defineProvider,
   getAllProviders,
   getProviderDefinition,
-  getSystemProviders,
   hasProvider,
 } from './registry'
 import type { ProviderDefinition } from './types'
@@ -28,6 +31,11 @@ const testProvider2: ProviderDefinition = {
   defaultSettings: { apiHost: 'https://api.example.com' },
   createModel: mockCreateModel,
 }
+
+// Runs before the suite below clears the registry, so it sees the real built-in registration.
+it('Chatbox AI is not a selectable system provider', () => {
+  expect(getSystemProviders().some((provider) => provider.id === ModelProviderEnum.ChatboxAI)).toBe(false)
+})
 
 describe('Provider Registry', () => {
   beforeEach(() => {

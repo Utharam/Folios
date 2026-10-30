@@ -1,25 +1,14 @@
-export type HomeWelcomeCardMode = 'none' | 'login' | 'no-license' | 'expired-license'
+export type HomeWelcomeCardMode = 'none' | 'setup'
 
 export function getHomeWelcomeCardMode(params: {
   providerCount: number
-  isLoggedIn: boolean
-  hasLicense: boolean
-  hasExpiredLicense: boolean
   hideForStoreReview?: boolean
 }): HomeWelcomeCardMode {
-  const { providerCount, isLoggedIn, hasLicense, hasExpiredLicense, hideForStoreReview } = params
-
-  if (hideForStoreReview) {
+  if (params.hideForStoreReview) {
     return 'none'
   }
 
-  if (providerCount > 0 || hasLicense) {
-    return 'none'
-  }
-
-  if (isLoggedIn) {
-    return hasExpiredLicense ? 'expired-license' : 'no-license'
-  }
-
-  return 'login'
+  // No license/account prompt: with no configured provider the card simply
+  // points at provider setup (the user's own, BYOK).
+  return params.providerCount > 0 ? 'none' : 'setup'
 }
