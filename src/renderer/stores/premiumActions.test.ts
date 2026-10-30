@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook, cleanup } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 type TestSettingsState = {
   licenseKey?: string
@@ -155,12 +154,7 @@ vi.mock('./authInfoStore', () => ({
   },
 }))
 
-import {
-  activate,
-  useAutoValidate,
-  initLoginLicenseStateReconciliation,
-  reconcileLoginLicenseState,
-} from './premiumActions'
+import { activate, initLoginLicenseStateReconciliation, reconcileLoginLicenseState } from './premiumActions'
 
 function resetSettings(overrides: Partial<TestSettingsState>) {
   stateControls.current = {
@@ -305,20 +299,4 @@ describe('license activation commit', () => {
     })
     expect(remoteMocks.deactivateLicense).toHaveBeenCalledWith({ licenseKey: 'old', instanceId: 'old-instance' })
   })
-})
-
-afterEach(cleanup)
-it('ignores invalid validation for a replaced license', async () => {
-  resetSettings({ licenseKey: 'old', licenseInstances: { old: 'old-instance' } })
-  let complete!: (value: { valid: boolean }) => void
-  remoteMocks.validateLicense.mockImplementationOnce(
-    () =>
-      new Promise((resolve) => {
-        complete = resolve
-      })
-  )
-  renderHook(() => useAutoValidate())
-  resetSettings({ licenseKey: 'new', licenseInstances: { new: 'new-instance' } })
-  await act(async () => complete({ valid: false }))
-  expect(stateControls.current).toMatchObject({ licenseKey: 'new', licenseInstances: { new: 'new-instance' } })
 })

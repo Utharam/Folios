@@ -6,12 +6,7 @@ import i18n from '@/i18n'
 import { getLogger } from '@/lib/utils'
 import { sessionStartupRecovery } from '@/packages/session-startup-recovery'
 import platform from '@/platform'
-import { router } from '@/router'
 import { initSessionPresentationBindings } from '@/session-bootstrap'
-import { initGoogleAnalyticsTracking } from '@/setup/ga_init'
-import { initJkTracking } from '@/setup/jk_analytics_init'
-import { initPlausibleTracking } from '@/setup/plausible_init'
-import { initSentry } from '@/setup/sentry_init'
 import { initSessionAttachmentRagMaintenance } from '@/setup/session_attachment_rag_maintenance'
 import { type SessionMigrationTrickleHandle, startSessionMigrationTrickle } from '@/setup/session-migration-trickle'
 import { currentSessionIdAtom } from '@/stores/atoms/sessionAtoms'
@@ -41,7 +36,7 @@ function isSessionWorkInFlight(): boolean {
   )
 }
 
-/** Runs the pre-render migration and telemetry phase in its historical order. */
+/** Runs the pre-render migration phase in its historical order. */
 export async function initializeRenderer(): Promise<void> {
   log.info('initializeApp')
   await (await import('./renderer-backup')).rendererBackupService.cleanupBeforeBootstrap()
@@ -54,14 +49,6 @@ export async function initializeRenderer(): Promise<void> {
     log.error('migrate error', error)
     migrationError = error
   }
-
-  // Migrate persisted consent before any settings-backed telemetry initializes.
-  await initSentry()
-  void initGoogleAnalyticsTracking()
-  void initPlausibleTracking((onResolved) => {
-    router.subscribe('onResolved', ({ hrefChanged }) => onResolved(hrefChanged))
-  })
-  void initJkTracking()
 
   if (migrationError !== undefined) {
     const migrationErrorContext = getMigrationErrorContext(migrationError)

@@ -1,4 +1,4 @@
-import { Alert, Button, Flex, Group, Pill, Stack, Text } from '@mantine/core'
+﻿import { Alert, Button, Flex, Group, Pill, Stack, Text } from '@mantine/core'
 import { SystemProviders } from '@shared/defaults'
 import type { KnowledgeBase, ProviderModelInfo } from '@shared/types'
 import type { DocumentParserConfig, DocumentParserType } from '@shared/types/settings'
@@ -14,7 +14,6 @@ import { SettingsListItem, SettingsPage, SettingsSection } from '@/components/se
 import { AppTooltip as Tooltip } from '@/components/ui/tooltip'
 import { useProviders } from '@/hooks/useProviders'
 import { navigateToSettings } from '@/modals/settings-navigation'
-import * as remote from '@/packages/remote'
 import { toastError } from '@/packages/toast'
 import platform from '@/platform'
 import { useAuthInfoStore } from '@/stores/authInfoStore'
@@ -114,12 +113,19 @@ const ModelPill: React.FC<ModelPillProps> = ({
   )
 }
 
+/**
+ * Folios never fetches the Chatbox AI remote model config (no automatic
+ * chatboxai.app request), so the Chatbox AI knowledge-base provider stays
+ * unavailable and KBs fall back to user-configured providers.
+ */
+const chatboxAIModels: { embedding: string; vision: string; rerank: string } | null = null
+const canUseChatboxAIProvider = false
+
 const KnowledgeBasePage: React.FC = () => {
   const { t } = useTranslation()
   const [kbList, setKbList] = useState<KnowledgeBase[]>([])
   const [newKbName, setNewKbName] = useState('')
   const [showCreate, setShowCreate] = useState(false)
-  const licenseKey = useSettingsStore((state) => state.licenseKey)
   const customProviders = useSettingsStore((state) => state.customProviders)
   const accessToken = useAuthInfoStore((state) => state.accessToken)
   const refreshToken = useAuthInfoStore((state) => state.refreshToken)
@@ -135,47 +141,23 @@ const KnowledgeBasePage: React.FC = () => {
   const [deleteConfirmKb, setDeleteConfirmKb] = useState<(Partial<KnowledgeBase> & { id: number }) | null>(null)
   const [isUnsupportedPlatform, setIsUnsupportedPlatform] = useState(false)
 
-  const [chatboxAIModels, setChatboxAIModels] = useState<{
-    embedding: string
-    vision: string
-    rerank: string
-  } | null>(null)
+  // Folios never fetches the Chatbox AI remote model config (no automatic
+  // chatboxai.app request), so the Chatbox AI knowledge-base provider stays
+  // unavailable and KBs fall back to user-configured providers.
 
-  const canUseChatboxAIProvider = useMemo(() => {
-    return !!(chatboxAIModels && licenseKey)
-  }, [chatboxAIModels, licenseKey])
+  const isChatboxAIKnowledgeBase = (kb: KnowledgeBase): boolean => {
+    // Use the stored providerMode if available; the legacy embedding-model
+    // fallback required the remote Chatbox AI embedding model id.
+    return kb.providerMode === 'chatbox-ai'
+  }
 
-  const isChatboxAIKnowledgeBase = useCallback(
-    (kb: KnowledgeBase) => {
-      // Use the stored providerMode if available
-      if (kb.providerMode) {
-        return kb.providerMode === 'chatbox-ai'
-      }
-      // Fallback for legacy KBs created before providerMode was stored: check embedding model
-      if (!chatboxAIModels) return false
-      return kb.embeddingModel === chatboxAIModels.embedding
-    },
-    [chatboxAIModels]
-  )
-
-  // Check if there are Chatbox AI KBs but user is not logged in — show login prompt.
+  // Check if there are Chatbox AI KBs but user is not logged in â€” show login prompt.
   // A KB counts as a Chatbox AI KB when its embedding model is the Chatbox AI embedding model.
-  const chatboxAIKbNeedsLogin = useMemo(() => {
-    if (canUseChatboxAIProvider) return false
-    if (!chatboxAIModels) return false
-    // key
-    return kbList.some((kb) => kb.embeddingModel === chatboxAIModels.embedding)
-  }, [canUseChatboxAIProvider, chatboxAIModels, kbList])
+  const chatboxAIKbNeedsLogin = false
 
   const [newProviderMode, setNewProviderMode] = useState<'chatbox-ai' | 'custom'>('custom')
-
-  useEffect(() => {
-    if (canUseChatboxAIProvider) {
-      setNewProviderMode('chatbox-ai')
-    } else {
-      setNewProviderMode('custom')
-    }
-  }, [canUseChatboxAIProvider])
+  // The Chatbox AI provider selection is disabled above (canUseChatboxAIProvider is
+  // always false), so newProviderMode stays 'custom' in Folios.
 
   const { providers } = useProviders()
 
@@ -302,21 +284,6 @@ const KnowledgeBasePage: React.FC = () => {
     void checkPlatform()
   }, [])
 
-  // Fetch Chatbox AI models configuration
-  useEffect(() => {
-    const fetchChatboxAIModels = async () => {
-      try {
-        const config = await remote.getRemoteConfig('knowledge_base_models')
-        if (config.knowledge_base_models) {
-          setChatboxAIModels(config.knowledge_base_models)
-        }
-      } catch (error) {
-        toastError(t('Failed to fetch Chatbox AI models config, Error: {{error}}', { error: error }))
-      }
-    }
-    void fetchChatboxAIModels()
-  }, [t])
-
   const createKb = async () => {
     if (!newKbName) return
 
@@ -325,22 +292,16 @@ const KnowledgeBasePage: React.FC = () => {
     let visionModel: string
     let documentParser: DocumentParserConfig | undefined
 
-    if (newProviderMode === 'chatbox-ai') {
-      if (!chatboxAIModels) return
-      embeddingModel = chatboxAIModels.embedding
-      rerankModel = chatboxAIModels.rerank
-      visionModel = chatboxAIModels.vision
-      // Chatbox AI mode uses local parsing by default to save compute points
-      // Users can retry with server parsing (Chatbox AI) if local parsing fails
-      documentParser = { type: 'local' }
-    } else {
-      if (!newEmbeddingModel) return
-      embeddingModel = newEmbeddingModel
-      rerankModel = newRerankModel || ''
-      visionModel = newVisionModel || ''
-      // Custom mode uses the selected parser config
-      documentParser = newDocumentParser
-    }
+    // In Folios the Chatbox AI KB provider is unavailable: the remote model config
+    // is never fetched (no automatic chatboxai.app request), so creation always
+    // uses locally configured providers even if a legacy client kept the
+    // 'chatbox-ai' provider mode selected.
+    if (!newEmbeddingModel) return
+    embeddingModel = newEmbeddingModel
+    rerankModel = newRerankModel || ''
+    visionModel = newVisionModel || ''
+    // Custom mode uses the selected parser config
+    documentParser = newDocumentParser
 
     try {
       await knowledgeBaseController.create({
@@ -361,7 +322,8 @@ const KnowledgeBasePage: React.FC = () => {
 
       // Reset form
       setNewKbName('')
-      setNewProviderMode('chatbox-ai')
+      // The Chatbox AI provider mode is unavailable in Folios; reset to custom.
+      setNewProviderMode('custom')
       setNewEmbeddingModel(null)
       setNewRerankModel(null)
       setNewVisionModel(null)

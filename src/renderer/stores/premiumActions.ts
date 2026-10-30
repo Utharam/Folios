@@ -1,16 +1,13 @@
 import {
-  prepareLicenseActivation,
   licenseActivationSettings,
   licenseDeactivationSettings,
+  prepareLicenseActivation,
 } from '@shared/services/license-activation'
 import omit from 'lodash/omit'
-import { FetchError } from 'ofetch'
-import { useEffect } from 'react'
 import { trackJkClickEvent } from '@/analytics/jk'
 import { JK_EVENTS, JK_PAGE_NAMES } from '@/analytics/jk-events'
 import { getLogger } from '@/lib/utils'
 import { mcpController } from '@/packages/mcp/controller'
-import { reportError } from '@/utils/sentry'
 import * as remote from '../packages/remote'
 import platform from '../platform'
 import { authInfoStore } from './authInfoStore'
@@ -61,57 +58,15 @@ export function initLoginLicenseStateReconciliation() {
 }
 
 /**
- * 自动验证当前的 license 是否有效，如果无效则清除相关数据
+ * Legacy Chatbox startup hook that auto-validated the license with the Chatbox
+ * servers on every launch. Folios makes no automatic chatboxai.app request and
+ * has no license UI, so validation is local-only: previously validated keys in
+ * legacy settings keep their local state and are never re-checked remotely.
  * @returns {boolean} whether the user has validated before
  */
 export function useAutoValidate(): boolean {
   const licenseKey = useSettingsStore((state) => state.licenseKey)
   const licenseInstances = useSettingsStore((state) => state.licenseInstances)
-  const clearValidatedData = (key: string, instance: string) => {
-    const current = settingsStore.getState()
-    if (current.licenseKey !== key || current.licenseInstances?.[key] !== instance) return
-    settingsStore.setState((state) => ({
-      licenseKey: '',
-      licenseInstances: omit(state.licenseInstances, state.licenseKey || ''),
-      licenseDetail: undefined,
-      licensePlanName: undefined,
-      licenseActivationMethod: undefined,
-      hasExpiredLicense: true,
-    }))
-  }
-  useEffect(() => {
-    void (async () => {
-      if (!licenseKey || !licenseInstances) {
-        // 这里不清除数据，因为可能是本地数据尚未加载
-        return
-      }
-      const instanceId = licenseInstances[licenseKey] || ''
-      try {
-        // 在 lemonsqueezy 检查 license 是否有效，主要检查是否过期、被禁用的情况。若无效则清除相关数据
-        const result = await remote.validateLicense({
-          licenseKey: licenseKey,
-          instanceId: instanceId,
-        })
-        if (result.valid === false) {
-          clearValidatedData(licenseKey, instanceId)
-          log.info(`clear license validated data due to invalid result: ${JSON.stringify(result)}`)
-          return
-        }
-      } catch (err) {
-        // 如果错误码为 401 或 403，则清除数据
-        if (err instanceof FetchError && err.status && [401, 403, 404].includes(err.status)) {
-          clearValidatedData(licenseKey, instanceId)
-          log.info(`clear license validated data due to respones status: ${err.status}`)
-        } else if (!(err instanceof FetchError)) {
-          // Expected API/network failures keep the current validation state and stay out of Sentry.
-          reportError(err, {
-            domain: 'subscription',
-            operation: 'validate_license',
-          })
-        }
-      }
-    })()
-  }, [licenseKey, licenseInstances?.[licenseKey || '']])
   // licenseKey 且对应的 instanceId 都存在时，表示验证通过
   if (!licenseKey || !licenseInstances) {
     return false

@@ -2,7 +2,6 @@ import type { CopilotDetail } from '@shared/types'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useAtomValue } from 'jotai'
 import { useCallback, useMemo } from 'react'
-import * as remote from '@/packages/remote'
 import {
   addOrUpdateMyCopilot,
   type CopilotMemoryOwner,
@@ -52,11 +51,15 @@ export function useCopilotMemory() {
   return { owners, isEnabled, readEnabled: readCopilotMemoryEnabled, setEnabled }
 }
 
+// Folios removes the Chatbox-hosted "featured copilots" service. Both remote
+// copilot hooks resolve locally with empty lists so mounting the home route
+// never issues an api.chatboxai.app request; copilots browsing falls back to
+// user-created copilots. The rooms plan removes these surfaces later.
 export function useRemoteCopilotTags() {
   const language = useLanguage()
   const { data: tags, ...others } = useQuery({
     queryKey: ['remote-copilot-tags', language],
-    queryFn: () => remote.listCopilotTags(language),
+    queryFn: async () => [] as string[],
     initialData: [],
     initialDataUpdatedAt: 0,
     staleTime: 3600 * 1000,
@@ -76,7 +79,7 @@ export function useRemoteCopilotsByCursor(filters?: RemoteCopilotsByCursorFilter
 
   const { data, fetchNextPage, hasNextPage, isFetchingNextPage, ...others } = useInfiniteQuery({
     queryKey: ['remote-copilots-cursor', language, limit, tag, search],
-    queryFn: ({ pageParam }) => remote.listCopilotsByCursor(language, { limit, cursor: pageParam, tag, search }),
+    queryFn: async () => ({ data: [] as CopilotDetail[], next_cursor: null }),
     getNextPageParam: (lastPage) => lastPage.next_cursor,
     initialPageParam: undefined as string | undefined,
     staleTime: 60 * 1000,
