@@ -96,6 +96,7 @@ export interface CopilotDetail {
   id: string
   name: string
   prompt: string
+  activeRuleId?: string
   picUrl?: string // Deprecated
   avatar?: ImageSource
   backgroundImage?: ImageSource
@@ -478,6 +479,7 @@ export type FileMeta = {
 export * from './types/agent-persona'
 export * from './types/command-execution'
 export * from './types/image-generation'
+export * from './types/rule'
 export * from './types/session'
 export * from './types/settings'
 export * from './types/skills'
