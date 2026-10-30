@@ -74,9 +74,9 @@ async function harmonyNetRequest(input: RequestInfo | URL, init: RequestInit = {
           }
         }
         resolve(
-          // Buffer[] -> Uint8Array[]: @types/node types Buffer as Uint8Array<ArrayBufferLike>,
-          // which does not line up with the non-generic lib Uint8Array under this tsconfig.
-          new Response(new Uint8Array(Buffer.concat(chunks as Uint8Array[])), {
+          // Copy each Buffer into a plain Uint8Array so Buffer.concat's parameter
+          // types line up with the lib Uint8Array under this tsconfig.
+          new Response(new Uint8Array(Buffer.concat(chunks.map((chunk) => new Uint8Array(chunk)))), {
             status: incoming.statusCode,
             statusText: incoming.statusMessage,
             headers,
