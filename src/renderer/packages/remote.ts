@@ -209,17 +209,20 @@ export async function listCopilotsByCursor(
   return res
 }
 
-export async function recordCopilotUsage(params: {
+/**
+ * Folios: Chatbox copilot usage telemetry is retired. This previously POSTed
+ * every copilot session/thread/message action to
+ * `api.chatboxai.app/api/system_copilots/record_usage`; it is now a local
+ * no-op so copilot actions trigger no Chatbox network request. The signature
+ * is kept so call sites compile until the copilot surfaces are removed by a
+ * later plan task.
+ */
+export function recordCopilotUsage(params: {
   id: string
   action: 'create_session' | 'create_thread' | 'create_message' | 'use_copilot'
-}) {
-  await ofetch(`${getAPIOrigin()}/api/system_copilots/record_usage`, {
-    method: 'POST',
-    body: {
-      ...params,
-      device_id: (await platform.getConfig()).uuid,
-    },
-  })
+}): Promise<void> {
+  void params
+  return Promise.resolve()
 }
 
 export async function recordCopilotShare(detail: CopilotDetail) {

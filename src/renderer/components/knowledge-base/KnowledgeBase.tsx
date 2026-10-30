@@ -1,4 +1,4 @@
-﻿import { Alert, Button, Flex, Group, Pill, Stack, Text } from '@mantine/core'
+import { Alert, Button, Flex, Group, Pill, Stack, Text } from '@mantine/core'
 import { SystemProviders } from '@shared/defaults'
 import type { KnowledgeBase, ProviderModelInfo } from '@shared/types'
 import type { DocumentParserConfig, DocumentParserType } from '@shared/types/settings'
@@ -151,7 +151,7 @@ const KnowledgeBasePage: React.FC = () => {
     return kb.providerMode === 'chatbox-ai'
   }
 
-  // Check if there are Chatbox AI KBs but user is not logged in â€” show login prompt.
+  // Check if there are Chatbox AI KBs but user is not logged in — show login prompt.
   // A KB counts as a Chatbox AI KB when its embedding model is the Chatbox AI embedding model.
   const chatboxAIKbNeedsLogin = false
 
