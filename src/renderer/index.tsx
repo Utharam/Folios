@@ -22,6 +22,7 @@ import { router } from './router'
 import './static/globals.css'
 import './static/index.css'
 import { initLogAtom, migrationProcessAtom } from './stores/atoms/utilAtoms'
+import { migrateToFolios } from './stores/roomsMigration'
 import { captureRendererDevLaunchOptions } from './utils/dev-launch'
 import { CHATBOX_BUILD_TARGET } from './variables'
 
@@ -111,6 +112,10 @@ void runRendererStartup({
     sessionStartupRecovery.promotePreviousAttempt()
     // 等待settings和onboarding初始化完成，避免闪屏
     await bootstrapRenderer(rendererApplication)
+
+    // One-time Folios migration: legacy copilots become rooms/rules before first render.
+    await migrateToFolios()
+
     // Cleanup is intentionally not captured — listeners persist for the app lifetime
 
     // 初始化完成，可以开始渲染
