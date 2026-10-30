@@ -1,4 +1,4 @@
-import type { SessionPromptContextSnapshot, SessionSettings } from '@shared/types'
+import type { Message, SessionPromptContextSnapshot, SessionSettings } from '@shared/types'
 import { SessionPromptContextSnapshotSchema } from '@shared/types/agent-persona'
 import { describe, expect, test, vi } from 'vitest'
 import { InMemoryKeyValueStorage } from '../../testing/InMemoryKeyValueStorage'
@@ -6,6 +6,10 @@ import { captureChatMemorySnapshot } from './capture-chat-memory'
 import { COPILOT_MEMORY_OWNERS_STORAGE_KEY, COPILOT_MEMORY_TOKENS_STORAGE_KEY } from './MemoryPreferences'
 import { MemoryService } from './MemoryService'
 import { resolveSessionPromptContextSnapshot } from './prompt-context-snapshot'
+
+function roomSystemMessage(text: string): Message {
+  return { id: 'sys-1', role: 'system', timestamp: 1, contentParts: [{ type: 'text', text }] } as Message
+}
 
 function fixture(storage = new InMemoryKeyValueStorage()) {
   const memory = new MemoryService({ storage, now: () => 50, createId: () => 'memory' })
@@ -158,5 +162,155 @@ describe('portable memory snapshot capture', () => {
       enabled: false,
       scope: { type: 'global' },
     })
+  })
+})
+
+describe('room rule persona', () => {
+  function personaSnapshot(scope: 'chat' | 'agent', persona?: string): SessionPromptContextSnapshot {
+    return SessionPromptContextSnapshotSchema.parse({
+      version: 1,
+      scope,
+      soul: '',
+      memories: [],
+      workspaceInstructions: '',
+      workspaceDirectories: [],
+      capturedAt: 10,
+      memoryEnabled: true,
+      memoryStateToken: '',
+      ...(persona === undefined ? {} : { copilotPersona: persona }),
+    })
+  }
+
+  const baseOptions = {
+    settings: {} as SessionSettings,
+    messages: [] as Message[],
+    targetMsgIx: 0,
+    copilotId: 'room-1',
+  }
+
+  test('chat mode captures the room rule as the hidden persona', async () => {
+    const { dependencies } = fixture()
+    const capture = vi.spyOn(dependencies, 'capture')
+    const persist = vi.fn()
+
+    const result = await resolveSessionPromptContextSnapshot(
+      { effectiveAgentMode: 'off', memoryEnabled: true, ...baseOptions, persist, copilotPersona: 'Rule A' },
+      dependencies
+    )
+
+    expect(result?.copilotPersona).toBe('Rule A')
+    expect(capture).toHaveBeenCalledExactlyOnceWith(undefined, 'chat', { type: 'global' })
+    expect(persist).toHaveBeenCalledWith(result)
+  })
+
+  test('chat mode swaps the persona and persists when the room rule changed', async () => {
+    const { dependencies } = fixture()
+    const capture = vi.spyOn(dependencies, 'capture')
+    const persist = vi.fn()
+
+    const result = await resolveSessionPromptContextSnapshot(
+      {
+        effectiveAgentMode: 'off',
+        memoryEnabled: true,
+        ...baseOptions,
+        copilotPersona: 'Rule B',
+        settings: { sessionPromptContextSnapshot: personaSnapshot('chat', 'Rule A') } as SessionSettings,
+        persist,
+      },
+      dependencies
+    )
+
+    expect(result?.copilotPersona).toBe('Rule B')
+    expect(result).toEqual(personaSnapshot('chat', 'Rule B'))
+    expect(capture).not.toHaveBeenCalled()
+    expect(persist).toHaveBeenCalledExactlyOnceWith(result)
+  })
+
+  test('chat mode reuses the snapshot untouched when the persona still matches', async () => {
+    const { dependencies } = fixture()
+    const capture = vi.spyOn(dependencies, 'capture')
+    const persist = vi.fn()
+    const existing = personaSnapshot('chat', 'Rule A')
+
+    const result = await resolveSessionPromptContextSnapshot(
+      {
+        effectiveAgentMode: 'off',
+        memoryEnabled: true,
+        ...baseOptions,
+        copilotPersona: 'Rule A',
+        settings: { sessionPromptContextSnapshot: existing } as SessionSettings,
+        persist,
+      },
+      dependencies
+    )
+
+    expect(result).toBe(existing)
+    expect(capture).not.toHaveBeenCalled()
+    expect(persist).not.toHaveBeenCalled()
+  })
+
+  test('chat mode drops the persona from the persisted snapshot when the rule goes away', async () => {
+    const { dependencies } = fixture()
+    const persist = vi.fn()
+    const existing = personaSnapshot('chat', 'Rule A')
+    const { copilotPersona: _dropped, ...withoutPersona } = existing
+
+    const result = await resolveSessionPromptContextSnapshot(
+      {
+        effectiveAgentMode: 'off',
+        memoryEnabled: true,
+        ...baseOptions,
+        copilotPersona: '',
+        settings: { sessionPromptContextSnapshot: existing } as SessionSettings,
+        persist,
+      },
+      dependencies
+    )
+
+    expect(result?.copilotPersona).toBeUndefined()
+    expect(result).toEqual(withoutPersona)
+    expect(persist).toHaveBeenCalledWith(result)
+  })
+
+  test('agent mode prefers the explicit persona over the extracted system prompt', async () => {
+    const { dependencies } = fixture()
+
+    const result = await resolveSessionPromptContextSnapshot(
+      {
+        effectiveAgentMode: 'on',
+        memoryEnabled: true,
+        ...baseOptions,
+        messages: [roomSystemMessage('You are a pirate copilot.')],
+        targetMsgIx: 1,
+        copilotPersona: 'Rule A',
+      },
+      dependencies
+    )
+
+    expect(result?.copilotPersona).toBe('Rule A')
+  })
+
+  test('agent mode updates a frozen persona and persists when the room rule changed', async () => {
+    const { dependencies } = fixture()
+    const capture = vi.spyOn(dependencies, 'capture')
+    const persist = vi.fn()
+    const existing = personaSnapshot('agent', 'Rule A')
+
+    const result = await resolveSessionPromptContextSnapshot(
+      {
+        effectiveAgentMode: 'on',
+        memoryEnabled: true,
+        ...baseOptions,
+        copilotPersona: 'Rule B',
+        settings: { sessionPromptContextSnapshot: existing } as SessionSettings,
+        persist,
+      },
+      dependencies
+    )
+
+    expect(result?.copilotPersona).toBe('Rule B')
+    expect(result).toEqual(personaSnapshot('agent', 'Rule B'))
+    expect(capture).not.toHaveBeenCalled()
+    expect(persist).toHaveBeenCalledWith(result)
   })
 })

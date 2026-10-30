@@ -11,15 +11,16 @@ import { syncSessionAutoTitleOnOpen } from '@/stores/session/naming'
 import { uiStore } from '@/stores/uiStore'
 import { ICON_SIZE, ICON_STROKE_WIDTH, IconButton } from '../common/IconButton'
 import { ScalableIcon } from '../common/ScalableIcon'
+import RoomRulePill from '../folios/RoomRulePill'
 import { PageHeader } from './Page'
 import Toolbar, { SessionMenu } from './Toolbar'
 
-export default function Header(props: { session: SessionHeader }) {
+export default function Header(props: { session: SessionHeader; roomId?: string }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const isSmallScreen = useIsSmallScreen()
 
-  const { session: currentSession } = props
+  const { session: currentSession, roomId } = props
   const visibleSessionId = currentSession.id
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: run opening-time naming only when the visible session id changes
@@ -42,21 +43,24 @@ export default function Header(props: { session: SessionHeader }) {
     return (
       <PageHeader
         title={
-          <SessionMenu session={currentSession} onEditSettings={editCurrentSession}>
-            <UnstyledButton className="controls min-w-0" data-testid={TestId.session.headerMenuTrigger}>
-              <Flex align="center" gap={4} miw={0}>
-                <Text component="span" fw={600} fz={16} lh="24px" truncate="end" className="min-w-0">
-                  {currentSession?.name}
-                </Text>
-                <ScalableIcon
-                  icon={IconChevronDown}
-                  size={ICON_SIZE.inline}
-                  strokeWidth={ICON_STROKE_WIDTH}
-                  className="shrink-0 text-chatbox-tertiary"
-                />
-              </Flex>
-            </UnstyledButton>
-          </SessionMenu>
+          <Flex align="center" gap={6} miw={0}>
+            <SessionMenu session={currentSession} onEditSettings={editCurrentSession}>
+              <UnstyledButton className="controls min-w-0" data-testid={TestId.session.headerMenuTrigger}>
+                <Flex align="center" gap={4} miw={0}>
+                  <Text component="span" fw={600} fz={16} lh="24px" truncate="end" className="min-w-0">
+                    {currentSession?.name}
+                  </Text>
+                  <ScalableIcon
+                    icon={IconChevronDown}
+                    size={ICON_SIZE.inline}
+                    strokeWidth={ICON_STROKE_WIDTH}
+                    className="shrink-0 text-chatbox-tertiary"
+                  />
+                </Flex>
+              </UnstyledButton>
+            </SessionMenu>
+            {roomId && <RoomRulePill roomId={roomId} />}
+          </Flex>
         }
         right={
           <IconButton
@@ -78,6 +82,7 @@ export default function Header(props: { session: SessionHeader }) {
           <Text component="h1" m={0} fw={600} fz={14} lh="20px" truncate="end" className="min-w-0">
             {currentSession?.name}
           </Text>
+          {roomId && <RoomRulePill roomId={roomId} className="ml-1.5" />}
           <Tooltip>
             <TooltipTrigger asChild>
               <IconButton

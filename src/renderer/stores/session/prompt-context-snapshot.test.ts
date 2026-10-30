@@ -211,20 +211,24 @@ describe('resolveSessionPromptContextSnapshot', () => {
     expect(result?.copilotPersona).toBeUndefined()
   })
 
-  test('reuses a frozen Copilot overlay without re-reading messages', async () => {
+  test('reuses a frozen Copilot overlay when the persona still matches', async () => {
     matchesDirectories.mockReturnValue(true)
     const existing = { ...snapshot(2), copilotPersona: 'Frozen pirate overlay.' }
 
     const result = await resolveSessionPromptContextSnapshot({
       effectiveAgentMode: 'on',
       memoryEnabled: true,
-      settings: { sessionPromptContextSnapshot: existing },
+      settings: { sessionPromptContextSnapshot: existing } as SessionSettings,
       messages: [systemMessage('Live prompt that must not replace the snapshot.')],
       targetMsgIx: 1,
       copilotId: 'copilot-1',
+      // The room's active rule still resolves to the frozen persona, so the
+      // snapshot is reused verbatim instead of re-reading messages.
+      copilotPersona: 'Frozen pirate overlay.',
     })
 
     expect(captureSnapshot).not.toHaveBeenCalled()
+    expect(result).toBe(existing)
     expect(result?.copilotPersona).toBe('Frozen pirate overlay.')
   })
 

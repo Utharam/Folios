@@ -146,9 +146,10 @@ export const SessionPromptContextSnapshotSchema = z.object({
     .optional()
     .catch(undefined),
   // Copilot prompt captured for this conversation, capped at
-  // COPILOT_PROMPT_MAX_CHARS. Missing means no Copilot (or a snapshot from
-  // before this field existed). Chat-scoped snapshots never set it — chat mode
-  // already sends the session system prompt as its own message.
+  // COPILOT_PROMPT_MAX_CHARS. Missing means no persona (or a snapshot from
+  // before this field existed). Stored on chat-scoped snapshots too: the room's
+  // active rule is injected there as a hidden persona, and an explicit switch
+  // replaces it from the next generation on.
   copilotPersona: z.string().optional().catch(undefined),
 })
 

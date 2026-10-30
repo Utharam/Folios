@@ -30,6 +30,12 @@ export interface ResolveSessionPromptContextSnapshotOptions {
   persist?: (snapshot: SessionPromptContextSnapshot) => void
   /** When set, the session system prompt is frozen into Soul as a Copilot overlay. */
   copilotId?: string
+  /**
+   * This generation's explicit persona (e.g. the room's active rule). Falls
+   * back to extracting the session system prompt. A change to it mid-conversation
+   * is user-explicit and replaces the frozen persona.
+   */
+  copilotPersona?: string
 }
 
 export function extractCopilotPersona(messages: Message[], targetMsgIx: number): string | undefined {
@@ -55,6 +61,23 @@ export function sessionPromptContextSnapshotMatchesMemoryState(
     (snapshot.memoryEnabled ?? true) === memoryEnabled &&
     (snapshot.memoryStateToken ?? '') === memoryStateToken
   )
+}
+
+/**
+ * Apply this generation's resolved persona onto a snapshot. A matching persona
+ * returns the snapshot untouched so the frozen prompt prefix stays byte-stable;
+ * a different one is user-explicit (a rule switch) and replaces it, accepting a
+ * prompt-cache miss; an empty persona removes the field.
+ */
+function setSnapshotCopilotPersona(
+  snapshot: SessionPromptContextSnapshot,
+  copilotPersona: string | undefined
+): SessionPromptContextSnapshot {
+  if ((snapshot.copilotPersona ?? '') === (copilotPersona ?? '')) return snapshot
+  if (copilotPersona) return { ...snapshot, copilotPersona }
+  const removed = { ...snapshot }
+  delete removed.copilotPersona
+  return removed
 }
 
 function setSnapshotMemoryState(
@@ -120,7 +143,9 @@ function anchorSnapshotToStartedConversation(
  * including ones this very session just saved via save_memory, apply to future
  * conversations only. Explicitly switching memory state is the exception: the
  * next generation reloads the selected store's latest memories while keeping the
- * rest of the conversation-start snapshot frozen.
+ * rest of the conversation-start snapshot frozen. The Copilot persona (the
+ * room's active rule or an extracted prompt) is stored on either scope's
+ * snapshot and follows an explicit change from the next generation on.
  */
 export async function resolveSessionPromptContextSnapshot(
   options: ResolveSessionPromptContextSnapshotOptions,
@@ -138,6 +163,10 @@ export async function resolveSessionPromptContextSnapshot(
   } = options
   const memoryScope = options.memoryScope ?? { type: 'global' }
   const existing = settings.sessionPromptContextSnapshot
+  // One persona for the whole generation: the explicit room rule when given,
+  // otherwise the Copilot prompt extracted from the visible system message.
+  const copilotPersona =
+    options.copilotPersona ?? (copilotId ? extractCopilotPersona(messages, targetMsgIx) : undefined)
 
   if (effectiveAgentMode === 'on') {
     const existingAgentSnapshotMatches =
@@ -145,11 +174,16 @@ export async function resolveSessionPromptContextSnapshot(
       (existing.scope ?? 'agent') === 'agent' &&
       dependencies.matchesDirectories(existing, settings.workingDirectories)
     if (existingAgentSnapshotMatches) {
+      // Rule switches are user-explicit: rewinding only this field is the
+      // acceptable cache miss, and the rest of the snapshot stays frozen.
+      const personaUpdated = setSnapshotCopilotPersona(existing, copilotPersona)
       if (sessionPromptContextSnapshotMatchesMemoryState(existing, memoryScope, memoryEnabled, memoryStateToken)) {
-        return existing
+        if (personaUpdated === existing) return existing
+        persist?.(personaUpdated)
+        return personaUpdated
       }
       const reloaded = await reloadSnapshotMemories(
-        existing,
+        personaUpdated,
         memoryScope,
         memoryEnabled,
         memoryStateToken,
@@ -172,7 +206,6 @@ export async function resolveSessionPromptContextSnapshot(
       memoryEnabled,
       memoryStateToken
     )
-    const copilotPersona = copilotId ? extractCopilotPersona(messages, targetMsgIx) : undefined
     const snapshot = {
       ...captured,
       agentToolContractVersion:
@@ -189,13 +222,24 @@ export async function resolveSessionPromptContextSnapshot(
     messages.slice(0, targetMsgIx).some((message) => message.role === 'assistant')
   )
   if (existing) {
+    // Same user-explicit persona update as agent mode: switching the room rule
+    // applies from the next generation without re-capturing anything else.
+    const personaUpdated = setSnapshotCopilotPersona(existing, copilotPersona)
     if (sessionPromptContextSnapshotMatchesMemoryState(existing, memoryScope, memoryEnabled, memoryStateToken)) {
-      return existing
+      if (personaUpdated === existing) return existing
+      persist?.(personaUpdated)
+      return personaUpdated
     }
     // Switching stores is user-explicit, so reload that store's latest memories.
     // Keep the rest of the snapshot anchored: re-capturing it would also change
     // the frozen date, Soul, and workspace instructions.
-    const reloaded = await reloadSnapshotMemories(existing, memoryScope, memoryEnabled, memoryStateToken, dependencies)
+    const reloaded = await reloadSnapshotMemories(
+      personaUpdated,
+      memoryScope,
+      memoryEnabled,
+      memoryStateToken,
+      dependencies
+    )
     persist?.(reloaded)
     return reloaded
   }
@@ -211,6 +255,7 @@ export async function resolveSessionPromptContextSnapshot(
       memoryEnabled,
       memoryStateToken
     )
+    snapshot = setSnapshotCopilotPersona(snapshot, copilotPersona)
     if (!isConversationStart) {
       snapshot = anchorSnapshotToStartedConversation(
         snapshot,

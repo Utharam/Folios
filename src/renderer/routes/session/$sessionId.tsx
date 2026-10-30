@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next'
 import { useStore } from 'zustand'
 import { rendererApplication } from '@/app/renderer-application'
 import MessageList, { type MessageListRef } from '@/components/chat/MessageList'
+import { filterRoomPromptMessages } from '@/components/chat/roomMessageFilter'
 import { ChatboxWelcomeCard } from '@/components/common/ChatboxWelcomeCard'
 import { ErrorBoundary } from '@/components/common/ErrorBoundary'
 import InputBox, { type InputBoxPayload } from '@/components/InputBox/InputBox'
@@ -78,6 +79,23 @@ function RouteComponent() {
   )
   const captureAnchor = useCallback(() => messageListRef.current?.captureAnchor() ?? null, [])
   const transcript = useSessionTranscript(sessionLoadTarget, initialOrigin, captureAnchor)
+  // A room session's rule lives in the prompt-context snapshot, so a legacy
+  // visible system prompt (its previous form) must not render as a transcript
+  // message. Plain chats keep their messages untouched.
+  const isRoom = Boolean(currentSession?.copilotId)
+  const displayTranscript = useMemo(
+    () =>
+      isRoom
+        ? {
+            ...transcript,
+            rows: filterRoomPromptMessages(
+              transcript.rows.map((row) => ({ ...row, role: row.message.role })),
+              true
+            ),
+          }
+        : transcript,
+    [isRoom, transcript]
+  )
   useEffect(() => {
     if (searchTarget) clearSessionSearchTarget(searchTarget)
   }, [searchTarget])
@@ -254,12 +272,12 @@ function RouteComponent() {
   return currentSession ? (
     <div className="flex h-full">
       <div className={`flex min-w-0 flex-1 flex-col h-full ${!isSmallScreen ? 'relative' : ''}`}>
-        <Header session={currentSession} />
+        <Header session={currentSession} roomId={currentSession.copilotId} />
         <MessageList
           ref={messageListRef}
           key={`message-list${currentSessionId}`}
           headerRead={headerRead!}
-          transcript={transcript}
+          transcript={displayTranscript}
           className={!isSmallScreen ? 'pt-[2px]' : undefined}
         />
 

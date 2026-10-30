@@ -131,6 +131,8 @@ import { getMessageText } from '@shared/utils/message'
 import { formatTimestampWithZone, TIME_REMINDER_MIN_GAP_MS } from '@shared/utils/system-reminder'
 import type { ModelMessage } from 'ai'
 import { convertToLanguageModelPrompt, standardizePrompt } from 'ai/internal'
+import { getDefaultStore } from 'jotai'
+import platform from '@/platform'
 import {
   addOrUpdateMyCopilot,
   disableCopilotMemory,
@@ -138,8 +140,9 @@ import {
   getCopilotMemorySelection,
   removeMyCopilot,
 } from '@/stores/copilotStore'
-import platform from '@/platform'
+import { addOrUpdateRule, rulesAtom } from '@/stores/rulesStore'
 import {
+  type AgentGenerationSideEffects,
   computeEffectiveAgentMode,
   prepareAgentGenerationHarness,
   refreshSessionAttachmentStatuses,
@@ -1548,11 +1551,19 @@ describe('session prompt context snapshot', () => {
 
   test('splices a Copilot prompt into the frozen Soul section', async () => {
     const persistSessionPromptContextSnapshot = vi.fn()
+    // Rooms carry their persona as an active shared rule, not a visible prompt.
+    await addOrUpdateRule({ id: 'rule-pirate-1', name: 'Pirate', content: 'You are a pirate copilot.' })
+    await addOrUpdateMyCopilot({
+      id: 'copilot-pirate-1',
+      name: 'Pirate',
+      prompt: '',
+      activeRuleId: 'rule-pirate-1',
+    })
     const prepared = await prepareWith(
       { provider: ModelProviderEnum.ChatboxAI, modelId: 'test-model' } as SessionSettings,
       [createSystemMessage('You are a pirate copilot.'), createUserMessage()],
       { persistSessionPromptContextSnapshot },
-      'copilot-pirate'
+      'copilot-pirate-1'
     )
 
     expect(persistSessionPromptContextSnapshot).toHaveBeenCalledTimes(1)
@@ -1568,10 +1579,21 @@ describe('session prompt context snapshot', () => {
     expect(serialized).toContain('This session is using a Copilot.')
     // The Copilot is inside Soul, not a leftover session system message.
     expect(prepared.promptMsgs.some((message) => message.role === 'system')).toBe(false)
+
+    await removeMyCopilot('copilot-pirate-1')
   })
 
   test('reuses a snapshot Copilot overlay without reading the live system prompt', async () => {
     const persistSessionPromptContextSnapshot = vi.fn()
+    // The room's active rule still matches the frozen persona, so the snapshot
+    // is reused verbatim.
+    await addOrUpdateRule({ id: 'rule-pirate-2', name: 'Pirate', content: 'Frozen pirate overlay.' })
+    await addOrUpdateMyCopilot({
+      id: 'copilot-pirate-2',
+      name: 'Pirate',
+      prompt: '',
+      activeRuleId: 'rule-pirate-2',
+    })
     const prepared = await prepareWith(
       {
         provider: ModelProviderEnum.ChatboxAI,
@@ -1589,13 +1611,15 @@ describe('session prompt context snapshot', () => {
       } as SessionSettings,
       [createSystemMessage('Live pirate that must not appear.'), createUserMessage()],
       { persistSessionPromptContextSnapshot },
-      'copilot-pirate'
+      'copilot-pirate-2'
     )
 
     expect(persistSessionPromptContextSnapshot).not.toHaveBeenCalled()
     const serialized = JSON.stringify(prepared.coreMessages)
     expect(serialized).toContain('Frozen pirate overlay.')
     expect(serialized).not.toContain('Live pirate that must not appear.')
+
+    await removeMyCopilot('copilot-pirate-2')
   })
 
   test('does not backfill a Copilot onto an already-frozen snapshot', async () => {
@@ -2049,5 +2073,145 @@ describe('chat mode memories', () => {
     expect(serialized).not.toContain('Stale global fact')
 
     await storageMock.setItemNow('agent-memories', [])
+  })
+})
+
+describe('room rule persona', () => {
+  const LEGACY_COPILOT_PROMPT = 'Legacy visible copilot prompt.'
+
+  const roomUserMessage: Message = {
+    id: 'msg-user-room-1',
+    role: MessageRoleEnum.User,
+    timestamp: Date.now(),
+    contentParts: [{ type: 'text', text: 'Hello there' }],
+  }
+
+  const roomSystemMessage: Message = {
+    id: 'msg-system-room-1',
+    role: MessageRoleEnum.System,
+    timestamp: Date.now() - 1,
+    contentParts: [{ type: 'text', text: LEGACY_COPILOT_PROMPT }],
+  }
+
+  beforeEach(async () => {
+    await removeMyCopilot('room-1')
+    getDefaultStore().set(rulesAtom, [])
+  })
+
+  function prepareRoom(options: {
+    agentMode: 'off' | 'on'
+    session?: Session
+    messages?: Message[]
+    settings?: SessionSettings
+    sideEffects?: AgentGenerationSideEffects
+  }) {
+    const messages = options.messages ?? [roomUserMessage]
+    return prepareAgentGenerationHarness({
+      session: options.session ?? createSession('room-1'),
+      settings:
+        options.settings ?? ({ provider: ModelProviderEnum.ChatboxAI, modelId: 'test-model' } as SessionSettings),
+      globalSettings: {} as Settings,
+      configs: { uuid: 'config-1' } as Config,
+      messages,
+      targetMsgIx: messages.length,
+      model: createMockModel(),
+      dependencies: createModelDependencies(),
+      webBrowsing: false,
+      agentModeValue: options.agentMode,
+      agentModeLocked: options.agentMode === 'on',
+      agentModeSupported: true,
+      signal: new AbortController().signal,
+      sandboxProviderFactory: () => sandboxProviderMock as unknown as SandboxProvider,
+      isPro: () => true,
+      sideEffects: options.sideEffects,
+    })
+  }
+
+  test('chat mode injects the active rule as a hidden persona and drops visible prompts', async () => {
+    await addOrUpdateRule({ id: 'rule-alpha-harness-1', name: 'Alpha', content: 'Rule A' })
+    await addOrUpdateMyCopilot({
+      id: 'room-1',
+      name: 'Dev Room',
+      prompt: '',
+      activeRuleId: 'rule-alpha-harness-1',
+    })
+
+    const prepared = await prepareRoom({ agentMode: 'off', messages: [roomSystemMessage, roomUserMessage] })
+
+    const { systemPrompt } = prepared
+    if (typeof systemPrompt !== 'string') throw new Error('Missing chat-mode system prompt')
+    expect(systemPrompt).toContain('Rule A')
+    expect(systemPrompt.indexOf('Rule A')).toBeLessThan(systemPrompt.indexOf('##'))
+    expect(prepared.promptMsgs.some((message) => message.role === 'system')).toBe(false)
+    expect(JSON.stringify(prepared.coreMessages)).not.toContain(LEGACY_COPILOT_PROMPT)
+  })
+
+  test('swapping the room rule changes the system prompt on the next preparation', async () => {
+    await addOrUpdateRule({ id: 'rule-alpha-harness-2', name: 'Alpha', content: 'Rule A' })
+    await addOrUpdateMyCopilot({
+      id: 'room-1',
+      name: 'Dev Room',
+      prompt: '',
+      activeRuleId: 'rule-alpha-harness-2',
+    })
+    const persistSessionPromptContextSnapshot = vi.fn()
+    const first = await prepareRoom({
+      agentMode: 'off',
+      sideEffects: { persistSessionPromptContextSnapshot },
+    })
+    if (typeof first.systemPrompt !== 'string') throw new Error('Missing chat-mode system prompt')
+    expect(first.systemPrompt).toContain('Rule A')
+    const lastSnapshot = persistSessionPromptContextSnapshot.mock.calls.at(-1)?.[0]
+    if (!lastSnapshot) throw new Error('Expected the first preparation to persist a snapshot')
+    const frozenSnapshot = lastSnapshot as SessionSettings['sessionPromptContextSnapshot']
+
+    await addOrUpdateRule({ id: 'rule-alpha-harness-2', name: 'Alpha', content: 'Rule B' })
+    const persistSessionPromptContextSnapshotForSecond = vi.fn()
+    const second = await prepareRoom({
+      agentMode: 'off',
+      settings: {
+        provider: ModelProviderEnum.ChatboxAI,
+        modelId: 'test-model',
+        sessionPromptContextSnapshot: frozenSnapshot,
+      } as SessionSettings,
+      sideEffects: { persistSessionPromptContextSnapshot: persistSessionPromptContextSnapshotForSecond },
+    })
+
+    expect(second.systemPrompt).toContain('Rule B')
+    expect(second.systemPrompt).not.toContain('Rule A')
+    expect(persistSessionPromptContextSnapshotForSecond.mock.calls[0][0].copilotPersona).toBe('Rule B')
+  })
+
+  test('agent mode injects the room rule exactly once', async () => {
+    await addOrUpdateRule({ id: 'rule-alpha-harness-3', name: 'Alpha', content: 'Rule A' })
+    await addOrUpdateMyCopilot({
+      id: 'room-1',
+      name: 'Dev Room',
+      prompt: '',
+      activeRuleId: 'rule-alpha-harness-3',
+    })
+
+    const prepared = await prepareRoom({ agentMode: 'on', messages: [roomSystemMessage, roomUserMessage] })
+
+    const serialized = JSON.stringify(prepared.coreMessages)
+    expect(serialized).toContain('Rule A')
+    expect(serialized.split('Rule A').length - 1).toBe(1)
+    expect(prepared.promptMsgs.some((message) => message.role === 'system')).toBe(false)
+    expect(JSON.stringify(prepared.coreMessages)).not.toContain(LEGACY_COPILOT_PROMPT)
+  })
+
+  test('a non-room session keeps its visible chat-mode system prompt', async () => {
+    await addOrUpdateRule({ id: 'rule-alpha-harness-4', name: 'Alpha', content: 'Rule A' })
+
+    const prepared = await prepareRoom({
+      agentMode: 'off',
+      session: createSession(),
+      messages: [roomSystemMessage, roomUserMessage],
+    })
+
+    const serialized = JSON.stringify(prepared.coreMessages)
+    expect(serialized).toContain(LEGACY_COPILOT_PROMPT)
+    expect(serialized).not.toContain('Rule A')
+    expect(prepared.promptMsgs.some((message) => message.role === 'system')).toBe(true)
   })
 })

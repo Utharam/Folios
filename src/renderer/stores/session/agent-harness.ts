@@ -52,6 +52,7 @@ import platform from '@/platform'
 import { createSandboxProvider } from '@/sandbox'
 import { resolveContextSandbox } from '@/sandbox/context'
 import { getCopilotMemorySelection } from '@/stores/copilotStore'
+import { getActiveRuleForRoom } from '@/stores/rulesStore'
 
 import { SESSION_ATTACHMENT_RAG_LOG_PREFIX } from '../../../shared/session-attachment-rag/logging'
 import { createAttachmentResolver } from './attachment-resolver'
@@ -242,6 +243,10 @@ export async function prepareAgentGenerationHarness(
     memorySelection.memoryStateToken,
     memoryScope.type === 'global' ? globalSettings.memoryStateToken : ''
   )
+  // A Folios room session hides its active rule: it is frozen into the prompt
+  // context snapshot as a persona instead of riding a visible system message,
+  // so a rule switch takes effect from the next generation on.
+  const activeRule = session.copilotId ? await getActiveRuleForRoom(session.copilotId) : undefined
   const promptContextSnapshot = await resolveSessionPromptContextSnapshot({
     effectiveAgentMode,
     memoryEnabled,
@@ -253,6 +258,7 @@ export async function prepareAgentGenerationHarness(
     history,
     persist: sideEffects?.persistSessionPromptContextSnapshot,
     copilotId: session.copilotId,
+    copilotPersona: activeRule?.content,
   })
 
   const { sandboxProvider, canExecuteCode } = await resolveContextSandbox({
@@ -284,8 +290,10 @@ export async function prepareAgentGenerationHarness(
 
   // Agent mode owns its identity header: session-level system messages are
   // dropped from the transcript. A Copilot's prompt is frozen into the snapshot
-  // and spliced into the Soul section instead.
-  if (effectiveAgentMode === 'on') {
+  // and spliced into the Soul section instead. A room session (any copilot
+  // session) hides its rule the same way in chat mode too: the rule reaches the
+  // model through the snapshot persona, never as a transcript message.
+  if (effectiveAgentMode === 'on' || session.copilotId) {
     promptMsgs = promptMsgs.filter((message) => message.role !== 'system')
   }
 
@@ -383,6 +391,13 @@ export async function prepareAgentGenerationHarness(
     instructions = `${buildMemoriesSection(promptContextSnapshot.memories, { includeToolGuidance: memoryToolsAvailable })}${instructions}`
   }
 
+  // Chat mode sends the room's rule as a hidden persona at byte 0 of the system
+  // prompt (the runtime instructions follow it). Agent mode does not prepend it
+  // here: buildAgentPersonaPrompt below already splices the snapshot persona
+  // into the Soul section.
+  const personaPrefix = effectiveAgentMode === 'on' ? undefined : promptContextSnapshot?.copilotPersona
+  const effectiveInstructions = personaPrefix ? `${personaPrefix}\n\n${instructions}` : instructions
+
   // Conversation-start anchor shared by the frozen system-prompt line and the
   // time-gap reminder walk below: snapshot capture when one exists, otherwise
   // the first surface message.
@@ -416,12 +431,12 @@ export async function prepareAgentGenerationHarness(
       ...promptMsgs,
     ]
   } else {
-    // Chat mode mirrors the agent-mode ordering above: the session's own
-    // system prompt keeps the byte-0 position, instructions follow, and the
-    // volatile model/date metadata sits last with a date frozen at the
-    // conversation start (snapshot capture when one exists, otherwise the
-    // first surface message) — a day rollover must not rewrite the prefix.
-    systemPrompt = buildModelSystemPrompt(model.modelId, instructions, {
+    // Chat mode mirrors the agent-mode ordering above: the room rule persona
+    // keeps the byte-0 position, instructions follow, and the volatile model/
+    // date metadata sits last with a date frozen at the conversation start
+    // (snapshot capture when one exists, otherwise the first surface message) —
+    // a day rollover must not rewrite the prefix.
+    systemPrompt = buildModelSystemPrompt(model.modelId, effectiveInstructions, {
       conversationStartedAt,
       // Frozen with the snapshot so a device timezone change never rewrites the
       // prefix; snapshot-less sessions derive it from the anchor instant.
@@ -432,7 +447,7 @@ export async function prepareAgentGenerationHarness(
     // it with the first user turn — instructions still precede the request.
     // Injecting into the first user message directly would append them AFTER
     // the user's own text (appended-metadata ordering) and flip precedence.
-    injectedMessages = injectModelSystemPrompt(model.modelId, promptMsgs, instructions, 'system', systemPrompt)
+    injectedMessages = injectModelSystemPrompt(model.modelId, promptMsgs, effectiveInstructions, 'system', systemPrompt)
   }
 
   // Time reminders ride ephemeral `<system-reminder>`s injected at conversation
