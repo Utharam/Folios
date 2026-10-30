@@ -491,10 +491,7 @@ function ProviderSettings({ providerId }: { providerId: string }) {
       '',
     ].includes(baseInfo.id)
   const showNetworkCompatibility =
-    baseInfo.isCustom ||
-    baseInfo.id === ModelProviderEnum.Ollama ||
-    (platform.type === 'web' &&
-      (baseInfo.id === ModelProviderEnum.OpenCodeGo || baseInfo.id === ModelProviderEnum.OpenCodeZen))
+    platform.type !== 'web' && (baseInfo.isCustom || baseInfo.id === ModelProviderEnum.Ollama)
   const customApiHost = normalizeAPIHost(providerSettings, baseInfo.type)
   const azureEndpoint = normalizeAzureEndpoint(providerSettings?.endpoint || baseInfo.defaultSettings?.endpoint || '')
   const hasConnectionSettings =
