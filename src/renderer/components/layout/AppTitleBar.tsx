@@ -1,5 +1,6 @@
-import { Box, Flex, Image, Text } from '@mantine/core'
+import { Box, Flex, Text } from '@mantine/core'
 import { TestId } from '@shared/automation/testids'
+import { FOLIOS_NAME } from '@shared/brand'
 import { useNavigate } from '@tanstack/react-router'
 import { atom, useAtomValue, useSetAtom } from 'jotai'
 import type { ReactNode } from 'react'
@@ -8,7 +9,6 @@ import { FORCE_ENABLE_DEV_PAGES } from '@/dev/devToolsConfig'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import platform from '@/platform'
-import icon from '@/static/icon.png'
 import ThemeSwitchButton from '../dev/ThemeSwitchButton'
 import WindowControls from './WindowControls'
 
@@ -55,9 +55,16 @@ export function AppTitleBar() {
         className="flex-none box-border"
       >
         <Flex align="center" gap="xs" miw={0} className="controls cursor-pointer" onClick={() => navigate({ to: '/' })}>
-          <Image src={icon} w={18} h={18} />
-          <Text span fz={14} fw={600} lh="20px" c="chatbox-primary" truncate>
-            Chatbox
+          <Text
+            span
+            fz={16}
+            fw={600}
+            lh="20px"
+            c="chatbox-primary"
+            truncate
+            style={{ fontFamily: "Georgia, 'Times New Roman', serif", letterSpacing: '-0.01em' }}
+          >
+            {FOLIOS_NAME}
           </Text>
         </Flex>
         {FORCE_ENABLE_DEV_PAGES && (

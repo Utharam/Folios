@@ -1,8 +1,8 @@
 {
-  "name": "xyz.chatboxapp.ce",
-  "productName": "xyz.chatboxapp.ce",
+  "name": "folios",
+  "productName": "Folios",
   "version": "1.24.0",
-  "description": "A desktop client for multiple cutting-edge AI models",
+  "description": "A quiet, local-first workspace for serious discussions.",
   "author": {
     "name": "Mediocre Company",
     "email": "hi@chatboxai.com",

@@ -286,15 +286,18 @@ export default defineConfig(({ mode }) => {
               registerType: 'prompt',
               injectRegister: null,
               manifest: {
+                id: '/',
                 name: 'Folios',
                 short_name: 'Folios',
                 description: 'A quiet workspace for serious discussions.',
+                lang: 'en',
                 start_url: '/',
                 scope: '/',
                 display: 'standalone',
                 background_color: '#f5f5f7',
                 theme_color: '#1d1d1f',
                 icons: [
+                  { src: '/icons/folio-180.png', sizes: '180x180', type: 'image/png' },
                   { src: '/icons/folio-192.png', sizes: '192x192', type: 'image/png' },
                   { src: '/icons/folio-512.png', sizes: '512x512', type: 'image/png' },
                   {

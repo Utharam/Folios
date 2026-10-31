@@ -64,9 +64,9 @@ describe('AppTitleBar', () => {
       </MantineProvider>
     )
 
-    expect(screen.getByTestId('app-title-bar').textContent).toContain('Chatbox')
+    expect(screen.getByTestId('app-title-bar').textContent).toContain('Folios')
 
-    fireEvent.click(screen.getByText('Chatbox'))
+    fireEvent.click(screen.getByText('Folios'))
 
     expect(navigateMock).toHaveBeenCalledTimes(1)
     expect(navigateMock).toHaveBeenCalledWith({ to: '/' })

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 
-import type { Message, Session, SessionThread } from '@shared/types'
-import { createMessage } from '@shared/types'
 import { InMemorySessionRepository } from '@chatbox/core/testing'
 import { openSessionChatExport } from '@chatbox/core/utils/chat-export'
+import type { Message, Session, SessionThread } from '@shared/types'
+import { createMessage } from '@shared/types'
 import { JSDOM } from 'jsdom'
 import { expect, test, vi } from 'vitest'
 
@@ -141,6 +141,19 @@ test('interactive HTML renders only the active path and restores nested branch s
   expect(pageText()).toContain('inner saved')
   expect(pageText()).not.toContain('inner active')
   dom.window.close()
+})
+
+test('HTML exports carry Folios branding and no Chatbox links', async () => {
+  const html = await formatChatAsHtml('Session', [
+    {
+      name: 'Thread',
+      messages: [createMessage('user', 'Hello')],
+    },
+  ])
+
+  expect(html).toContain('Folios')
+  expect(html).not.toContain('Chatbox')
+  expect(html).not.toContain('chatboxai.app')
 })
 
 test('both HTML formats use the session title for an unnamed active thread', async () => {

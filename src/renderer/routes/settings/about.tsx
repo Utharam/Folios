@@ -1,4 +1,5 @@
 import { Button, Flex, Image } from '@mantine/core'
+import { FOLIOS_NAME } from '@shared/brand'
 import { IconChevronRight } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -7,9 +8,8 @@ import { SettingRow, SettingSwitchRow, SettingsPage, SettingsSection } from '@/c
 import useVersion from '@/hooks/useVersion'
 import platform from '@/platform'
 import { router } from '@/router'
-import { UpdateSection } from '@/routes/about'
-import iconPNG from '@/static/icon.png'
-import { useLanguage, useSettingsStore } from '@/stores/settingsStore'
+import foliosMark from '@/static/folios-mark.svg'
+import { useSettingsStore } from '@/stores/settingsStore'
 
 export const Route = createFileRoute('/settings/about')({
   component: RouteComponent,
@@ -18,7 +18,6 @@ export const Route = createFileRoute('/settings/about')({
 export function RouteComponent() {
   const { t } = useTranslation()
   const version = useVersion()
-  const language = useLanguage()
   const autoLaunch = useSettingsStore((s) => s.autoLaunch)
   const autoUpdate = useSettingsStore((s) => s.autoUpdate)
   const betaUpdate = useSettingsStore((s) => s.betaUpdate)
@@ -32,15 +31,17 @@ export function RouteComponent() {
           id="version"
           label={
             <Flex align="center" gap="sm">
-              <Image src={iconPNG} w={32} h={32} radius="md" />
-              <span>Chatbox{hasVersion ? ` ${version.version}` : ''}</span>
+              <Image src={foliosMark} w={32} h={32} radius="md" />
+              <span>
+                {FOLIOS_NAME}
+                {hasVersion ? ` ${version.version}` : ''}
+              </span>
             </Flex>
           }
-          control={<UpdateSection language={language} needCheckUpdate={version.needCheckUpdate} />}
         />
         <SettingRow
-          id="about-chatbox"
-          label={t('About Chatbox')}
+          id="about-folios"
+          label="About Folios"
           control={
             <Button
               // The app router, not the settings one: settings can be open as an overlay whose

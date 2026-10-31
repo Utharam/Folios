@@ -14,19 +14,18 @@ describe('Folios first run', () => {
     expect(root).not.toMatch(/router\.navigate\(\{\s*to:\s*['"]\/guide/)
   })
 
+  it('redirects the legacy guide route to the rooms landing', () => {
+    const guide = readRendererSource('routes/guide/index.tsx')
+
+    expect(guide).toMatch(/beforeLoad/)
+    expect(guide).toMatch(/redirect\(\{\s*to:\s*['"]\/['"]/)
+  })
+
   it('keeps startup and the guide entry free of automatic Chatbox API calls', () => {
     const root = readRendererSource('routes/__root.tsx')
     const guide = readRendererSource('routes/guide/index.tsx')
-    const guideSession = readRendererSource('routes/guide/-hooks/useGuideSession.ts')
 
     expect(root).not.toContain('chatboxai.app')
     expect(guide).not.toContain('chatboxai.app')
-
-    // The guide greeting is rendered locally. The billable guide/chat call is
-    // reachable only from the user-triggered sendMessage callback.
-    const sendStart = guideSession.indexOf('const sendMessage = useCallback')
-    const apiCall = guideSession.indexOf('await sendGuideMessage(')
-    expect(sendStart).toBeGreaterThan(-1)
-    expect(apiCall).toBeGreaterThan(sendStart)
   })
 })

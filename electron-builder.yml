@@ -1,4 +1,6 @@
-productName: Chatbox
+productName: Folios
+# Kept as the upstream desktop app id so existing desktop installs/updaters
+# keep their identity. The PWA does not use this value.
 appId: xyz.chatboxapp.app
 # Match packages/chatbox-i18n/src/languages.ts using Windows/Linux locale filenames.
 electronLanguages:
