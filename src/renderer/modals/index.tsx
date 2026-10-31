@@ -1,5 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
-import CopilotSettingsModal from '../routes/copilots/-components/CopilotSettingsModal'
+import CopilotSettingsModal from '../components/rooms/CopilotSettingsModal'
 import AgentModeRewardClaimSuccess from './AgentModeRewardClaimSuccess'
 import AppStoreRating from './AppStoreRating'
 import ArtifactPreview from './ArtifactPreview'

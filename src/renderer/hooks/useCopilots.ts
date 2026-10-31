@@ -1,5 +1,4 @@
 import type { CopilotDetail } from '@shared/types'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useAtomValue } from 'jotai'
 import { useCallback, useMemo } from 'react'
 import {
@@ -12,7 +11,6 @@ import {
   readCopilotMemoryEnabled,
   removeMyCopilot,
 } from '@/stores/copilotStore'
-import { useLanguage } from '@/stores/settingsStore'
 
 export function useMyCopilots() {
   const copilots = useAtomValue(myCopilotsAtom)
@@ -49,50 +47,4 @@ export function useCopilotMemory() {
   }
 
   return { owners, isEnabled, readEnabled: readCopilotMemoryEnabled, setEnabled }
-}
-
-// Folios removes the Chatbox-hosted "featured copilots" service. Both remote
-// copilot hooks resolve locally with empty lists so mounting the home route
-// never issues an api.chatboxai.app request; copilots browsing falls back to
-// user-created copilots. The rooms plan removes these surfaces later.
-export function useRemoteCopilotTags() {
-  const language = useLanguage()
-  const { data: tags, ...others } = useQuery({
-    queryKey: ['remote-copilot-tags', language],
-    queryFn: async () => [] as string[],
-    initialData: [],
-    initialDataUpdatedAt: 0,
-    staleTime: 3600 * 1000,
-  })
-  return { tags, ...others }
-}
-
-type RemoteCopilotsByCursorFilters = {
-  limit?: number
-  tag?: string
-  search?: string
-}
-
-export function useRemoteCopilotsByCursor(filters?: RemoteCopilotsByCursorFilters) {
-  const language = useLanguage()
-  const { limit = 12, tag, search } = filters ?? {}
-
-  const { data, fetchNextPage, hasNextPage, isFetchingNextPage, ...others } = useInfiniteQuery({
-    queryKey: ['remote-copilots-cursor', language, limit, tag, search],
-    queryFn: async () => ({ data: [] as CopilotDetail[], next_cursor: null }),
-    getNextPageParam: (lastPage) => lastPage.next_cursor,
-    initialPageParam: undefined as string | undefined,
-    staleTime: 60 * 1000,
-    gcTime: 60 * 1000,
-  })
-
-  const copilots = useMemo(() => data?.pages.flatMap((page) => page.data) ?? [], [data])
-
-  return {
-    copilots,
-    fetchNextPage,
-    hasNextPage,
-    isFetchingNextPage,
-    ...others,
-  }
 }

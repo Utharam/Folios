@@ -1,4 +1,3 @@
-import { getSessionSearchTarget, clearSessionSearchTarget } from '@/stores/session-search-target'
 import { sanitizeSessionSettings } from '@chatbox/core/domain/settings'
 import { resolveSessionMode } from '@chatbox/core/session/mode-policy'
 import { Box, Button, Loader } from '@mantine/core'
@@ -24,7 +23,6 @@ import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import { useSessionPresentation, useSessionTranscript } from '@/hooks/useSessionPresentation'
 import useVersion from '@/hooks/useVersion'
 import { defaultSessionsForCN, defaultSessionsForEN } from '@/packages/initial_data'
-import * as remote from '@/packages/remote'
 import {
   sessionStartupRecovery,
   useSessionStartupGuard,
@@ -38,6 +36,7 @@ import { useSessionAgentMode } from '@/stores/session/agent-mode'
 import { switchCurrentSession } from '@/stores/session/crud'
 import { submitNewUserMessage } from '@/stores/session/messages'
 import { startNewThread } from '@/stores/session/threads'
+import { clearSessionSearchTarget, getSessionSearchTarget } from '@/stores/session-search-target'
 import { clearSessionActivity, setOnScreenSession } from '@/stores/sessionActivityStore'
 import { useSettingsStore } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
@@ -171,11 +170,6 @@ function RouteComponent() {
     if (!currentSession) return
     const rollback = await startNewThread(currentSession.id)
     if (!rollback) return
-    if (currentSession.copilotId) {
-      void remote
-        .recordCopilotUsage({ id: currentSession.copilotId, action: 'create_thread' })
-        .catch((error) => console.warn('[recordCopilotUsage] failed', error))
-    }
     return rollback
   }, [currentSession])
 
@@ -185,12 +179,6 @@ function RouteComponent() {
 
       if (!currentSession) {
         return
-      }
-
-      if (currentSession.copilotId) {
-        void remote
-          .recordCopilotUsage({ id: currentSession.copilotId, action: 'create_message' })
-          .catch((error) => console.warn('[recordCopilotUsage] failed', error))
       }
 
       await submitNewUserMessage(currentSession.id, {
