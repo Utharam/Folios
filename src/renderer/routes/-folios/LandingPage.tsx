@@ -4,13 +4,14 @@ import { UNSORTED_ROOM_ID, UNSORTED_ROOM_NAME } from '@shared/folios'
 import type { CopilotDetail } from '@shared/types'
 import { IconPlus, IconSparkles } from '@tabler/icons-react'
 import { Link, useNavigate } from '@tanstack/react-router'
-import { useCallback, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import FoliosHeader from '@/components/folios/FoliosHeader'
 import QuickQuestionComposer from '@/components/folios/QuickQuestionComposer'
 import { LizaPanel } from '@/components/liza/LizaPanel'
 import { useMyCopilots } from '@/hooks/useCopilots'
 import { useCreateFolioRoom } from '@/hooks/useCreateFolioRoom'
+import { DEFAULT_RULE, getActiveRuleForRoom } from '@/stores/rulesStore'
 
 /**
  * Rooms-first landing. The index shows names only; a quick question starts an
@@ -23,8 +24,21 @@ export function LandingPage() {
   const createRoom = useCreateFolioRoom()
   const [composerOpen, setComposerOpen] = useState(false)
   const [lizaOpen, setLizaOpen] = useState(false)
+  const [unsortedRuleName, setUnsortedRuleName] = useState(DEFAULT_RULE.name)
 
   const rooms = useMemo(() => copilots.filter((room) => room.id !== UNSORTED_ROOM_ID), [copilots])
+
+  useEffect(() => {
+    let active = true
+    getActiveRuleForRoom(UNSORTED_ROOM_ID)
+      .then((rule) => {
+        if (active) setUnsortedRuleName(rule.name)
+      })
+      .catch((error) => console.error('LandingPage: failed to load the Unsorted rule', error))
+    return () => {
+      active = false
+    }
+  }, [])
 
   const handleCreateRoom = useCallback(() => {
     void NiceModal.show('copilot-settings', {
@@ -40,9 +54,21 @@ export function LandingPage() {
     })
   }, [createRoom, navigate])
 
+  const handleChangeUnsortedRule = useCallback(() => {
+    setComposerOpen(false)
+    void navigate({ to: '/rooms/$roomId', params: { roomId: UNSORTED_ROOM_ID } })
+  }, [navigate])
+
   return (
     <div className="flex h-full flex-col">
-      <FoliosHeader title={t('Folios')} />
+      <FoliosHeader
+        title={t('Folios')}
+        right={
+          <Text data-testid="room-count" size="xs" c="chatbox-tertiary" className="shrink-0">
+            {rooms.length === 1 ? t('1 room') : t('{{count}} rooms', { count: rooms.length })}
+          </Text>
+        }
+      />
       <div className="min-h-0 flex-1 overflow-auto">
         <div className="mx-auto flex min-h-full w-full max-w-2xl flex-col px-6 pb-40 pt-16 sm:pt-24">
           <Stack gap="xs">
@@ -83,6 +109,15 @@ export function LandingPage() {
               <Text component="span" className="min-w-0 truncate font-serif" fz="md">
                 {UNSORTED_ROOM_NAME}
               </Text>
+              <Text
+                component="span"
+                data-testid="unsorted-rule-name"
+                fz="xs"
+                c="chatbox-tertiary"
+                className="ml-auto min-w-0 truncate"
+              >
+                {unsortedRuleName}
+              </Text>
             </Link>
 
             <UnstyledButton
@@ -98,7 +133,12 @@ export function LandingPage() {
           </nav>
         </div>
 
-        <QuickQuestionComposer open={composerOpen} onClose={() => setComposerOpen(false)} />
+        <QuickQuestionComposer
+          open={composerOpen}
+          onClose={() => setComposerOpen(false)}
+          ruleName={unsortedRuleName}
+          onChangeRule={handleChangeUnsortedRule}
+        />
         <LizaPanel open={lizaOpen} onClose={() => setLizaOpen(false)} />
 
         <div

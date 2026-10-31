@@ -17,6 +17,16 @@ import WebExporter from './web_exporter'
 import webLogger from './web_logger'
 import { parseFileLocallyInBrowser } from './web_platform_utils'
 
+type Gtag = (...args: unknown[]) => void
+
+function getWebGtag(): Gtag | null {
+  if (typeof window === 'undefined') {
+    return null
+  }
+  const candidate = (window as Window & { gtag?: unknown }).gtag
+  return typeof candidate === 'function' ? (candidate as Gtag) : null
+}
+
 export default class WebPlatform extends IndexedDBStorage implements Platform {
   public type: PlatformType = 'web'
   public readonly isDesktopLike = false
@@ -128,8 +138,12 @@ export default class WebPlatform extends IndexedDBStorage implements Platform {
   }
 
   public async initTracking() {
+    const gtag = getWebGtag()
+    if (!gtag) {
+      return
+    }
     const conf = await this.getConfig()
-    window.gtag('config', GOOGLE_ANALYTICS_MEASUREMENT_ID, {
+    gtag('config', GOOGLE_ANALYTICS_MEASUREMENT_ID, {
       app_name: 'chatbox',
       user_id: conf.uuid,
       client_id: conf.uuid,
@@ -140,7 +154,8 @@ export default class WebPlatform extends IndexedDBStorage implements Platform {
     })
   }
   public trackingEvent(name: string, params: AnalyticsEventParams) {
-    window.gtag('event', name, params)
+    // Folios ships no GTM script, so dashboard events must be safe no-ops.
+    getWebGtag()?.('event', name, params)
   }
 
   public async shouldShowAboutDialogWhenStartUp(): Promise<boolean> {

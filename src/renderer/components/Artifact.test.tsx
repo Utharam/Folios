@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
+
+import type { SessionArtifactRequest } from '@chatbox/core/ports'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SessionArtifactRequest } from '@chatbox/core/ports'
 
 const mocks = vi.hoisted(() => ({
   read: vi.fn<(request: SessionArtifactRequest) => AsyncIterable<string>>(),
@@ -14,6 +15,7 @@ vi.mock('@ebay/nice-modal-react', () => ({ default: { show: mocks.show } }))
 vi.mock('@/hooks/useScreenChange', () => ({ useIsSmallScreen: () => false }))
 vi.mock('@/lib/utils', () => ({ cn: (...values: string[]) => values.join(' ') }))
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (value: string) => value }) }))
+
 import { MessageArtifact } from './Artifact'
 
 const props = {
@@ -44,6 +46,16 @@ describe('lazy message artifacts', () => {
     view.rerender(<MessageArtifact {...props} messageContent={'```html\nnew stream'} />)
     expect(mocks.read).not.toHaveBeenCalled()
     expect(screen.getByRole('button', { name: 'Fullscreen' })).toBeTruthy()
+  })
+
+  it('renders the preview locally in a sandboxed srcdoc frame without a Chatbox origin', async () => {
+    const view = render(<MessageArtifact {...props} preview />)
+    await waitFor(() => expect(view.container.querySelector('iframe')).not.toBeNull())
+    const iframe = view.container.querySelector('iframe') as HTMLIFrameElement
+
+    expect(iframe.getAttribute('src')).toBeNull()
+    expect(iframe.getAttribute('srcdoc')).toContain('<div>current</div>')
+    expect(iframe.getAttribute('sandbox')).toBe('allow-scripts allow-forms')
   })
 
   it('opens fullscreen from a closed preview with historical styles and current content', async () => {
@@ -94,6 +106,7 @@ describe('lazy message artifacts', () => {
   })
 
   it('shows a load failure and lets the next explicit open retry', async () => {
+    // biome-ignore lint/correctness/useYield: the mock must throw before yielding to exercise the error path.
     mocks.read.mockImplementationOnce(async function* () {
       throw new Error('read failed')
     })

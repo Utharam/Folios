@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => {
     submitNewUserMessage: vi.fn(),
     createRoom: vi.fn(),
     navigateToSettings: vi.fn(),
+    getActiveRuleForRoom: vi.fn(),
     copilots: [] as CopilotDetail[],
     providers: [] as Array<{ id: string }>,
     NoModelConfiguredError,
@@ -85,6 +86,17 @@ vi.mock('@/stores/session/messages', () => ({
 
 vi.mock('@/modals/settings-navigation', () => ({
   navigateToSettings: mocks.navigateToSettings,
+}))
+
+vi.mock('@/stores/rulesStore', () => ({
+  DEFAULT_RULE: {
+    id: 'default-researcher',
+    name: 'Default researcher',
+    content: '',
+    createdAt: 0,
+    updatedAt: 0,
+  },
+  getActiveRuleForRoom: mocks.getActiveRuleForRoom,
 }))
 
 vi.mock('@/components/liza/LizaPanel', () => ({
@@ -163,6 +175,13 @@ beforeEach(() => {
   mocks.createRoom.mockResolvedValue(undefined)
   mocks.createRoomSession.mockResolvedValue({ id: 'session-1', name: 'Untitled' })
   mocks.submitNewUserMessage.mockResolvedValue(undefined)
+  mocks.getActiveRuleForRoom.mockResolvedValue({
+    id: 'unsorted-rule',
+    name: 'Open inquiry',
+    content: '',
+    createdAt: 0,
+    updatedAt: 0,
+  })
 })
 
 afterEach(() => {
@@ -180,6 +199,24 @@ test('lists room names only, with Unsorted and a create-room row', () => {
 
   expect(screen.queryByText('Deep Work private preview text')).toBeNull()
   expect(screen.queryByText('Reading private preview text')).toBeNull()
+})
+
+test('shows the regular-room count and the active Unsorted rule', async () => {
+  renderLanding()
+
+  expect(screen.getByTestId('room-count').textContent).toContain('2 rooms')
+  expect((await screen.findByTestId('unsorted-rule-name')).textContent).toContain('Open inquiry')
+})
+
+test('the quick-question composer shows the Unsorted rule and a change action', async () => {
+  renderLanding()
+  openComposer()
+
+  expect((await screen.findByTestId('composer-rule-name')).textContent).toContain('Open inquiry')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Change Unsorted rule' }))
+
+  expect(mocks.navigate).toHaveBeenCalledWith({ to: '/rooms/$roomId', params: { roomId: UNSORTED_ROOM_ID } })
 })
 
 test('opens a room by its id', () => {

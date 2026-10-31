@@ -1,32 +1,20 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { SessionMetaStorage } from '@/storage/SessionMetaStorage'
-import { initData } from './init_data'
+import { describe, expect, it, vi } from 'vitest'
 
-const metaStorage = vi.hoisted(() => ({
+const mocks = vi.hoisted(() => ({
+  createSessionRows: vi.fn(),
   getAllTotal: vi.fn(),
   createMany: vi.fn(),
 }))
 
-const sessionRepositoryMock = vi.hoisted(() => ({
-  createSessionRows: vi.fn(),
-}))
-
 vi.mock('@/adapters/CurrentSessionRepository', () => ({
   CurrentSessionRepository: class {
-    createSessionRows = sessionRepositoryMock.createSessionRows
+    createSessionRows = mocks.createSessionRows
   },
 }))
 
 vi.mock('@/packages/initial_data', () => ({
-  defaultSessionsForCN: [],
-  defaultSessionsForEN: [
-    {
-      id: 'default-session',
-      name: 'Default Session',
-      messages: [],
-      type: 'chat',
-    },
-  ],
+  defaultSessionsForCN: [{ id: 'demo-cn', name: 'Demo CN', messages: [], type: 'chat' }],
+  defaultSessionsForEN: [{ id: 'demo-en', name: 'Demo EN', messages: [], type: 'chat' }],
 }))
 
 vi.mock('@/platform', () => ({
@@ -36,55 +24,18 @@ vi.mock('@/platform', () => ({
 }))
 
 vi.mock('@/stores/sessionHelpers', () => ({
-  getMetaStorage: vi.fn(() => Promise.resolve(metaStorage)),
-  getSessionMeta: (session: { id: string; name: string; type: 'chat' | 'picture' }) => ({
-    id: session.id,
-    name: session.name,
-    type: session.type,
-  }),
+  getMetaStorage: vi.fn(() => Promise.resolve({ getAllTotal: mocks.getAllTotal, createMany: mocks.createMany })),
+  getSessionMeta: vi.fn(),
 }))
 
+import { initData } from './init_data'
+
 describe('initData', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    metaStorage.createMany.mockResolvedValue(undefined)
-    sessionRepositoryMock.createSessionRows.mockResolvedValue(undefined)
-  })
-
-  it('uses all session meta records to decide whether default sessions are needed', async () => {
-    metaStorage.getAllTotal.mockResolvedValue(1)
-
+  it('does not seed demo sessions on a Folios new install', async () => {
     await initData()
 
-    expect(metaStorage.getAllTotal).toHaveBeenCalledTimes(1)
-    expect(sessionRepositoryMock.createSessionRows).not.toHaveBeenCalled()
-    expect(metaStorage.createMany).not.toHaveBeenCalled()
-  })
-
-  it('creates default sessions when session meta storage is empty', async () => {
-    metaStorage.getAllTotal.mockResolvedValue(0)
-
-    await initData()
-
-    expect(sessionRepositoryMock.createSessionRows).toHaveBeenCalledWith(
-      {
-        id: 'default-session',
-        name: 'Default Session',
-        type: 'chat',
-      },
-      []
-    )
-    expect(metaStorage.createMany).toHaveBeenCalled()
-  })
-
-  it('does not publish metadata when creating default rows fails', async () => {
-    metaStorage.getAllTotal.mockResolvedValue(0)
-    sessionRepositoryMock.createSessionRows.mockRejectedValueOnce(new Error('session write failed'))
-
-    await expect(initData()).rejects.toThrow('session write failed')
-
-    expect(metaStorage.createMany).not.toHaveBeenCalled()
+    expect(mocks.getAllTotal).not.toHaveBeenCalled()
+    expect(mocks.createSessionRows).not.toHaveBeenCalled()
+    expect(mocks.createMany).not.toHaveBeenCalled()
   })
 })
-
-metaStorage satisfies Pick<SessionMetaStorage, 'getAllTotal' | 'createMany'>

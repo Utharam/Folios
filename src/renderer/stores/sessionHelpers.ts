@@ -5,7 +5,7 @@ import {
   type ParsedAttachmentContent,
   type PickedAsset,
 } from '@chatbox/core/application/attachments'
-import { projectSessionMeta, SessionSearchService, type SessionSearchOptions } from '@chatbox/core/application/session'
+import { projectSessionMeta, type SessionSearchOptions, SessionSearchService } from '@chatbox/core/application/session'
 import { sanitizeProviderSelection, sanitizeSessionSettings } from '@chatbox/core/domain/settings'
 import { isActionAvailableInMode, resolveSessionMode } from '@chatbox/core/session/mode-policy'
 import { isSessionAttachmentRagSupportedFilePath, isSupportedFile, isTextFilePath } from '@shared/file-extensions'
@@ -269,23 +269,6 @@ function hasParsedText(content: string): boolean {
   return content.trim().length > 0
 }
 
-type LocalParserFallbackOptions = {
-  allowChatboxAIFallback?: boolean
-  forceChatboxAIFallback?: boolean
-}
-
-function canFallbackToChatboxAI(): boolean {
-  return Boolean(settingActions.getLicenseKey())
-}
-
-function isChatboxAIFallbackAllowed(options: LocalParserFallbackOptions): boolean {
-  return Boolean(options.forceChatboxAIFallback) || options.allowChatboxAIFallback !== false
-}
-
-function requireChatboxAIParserLicense(): never {
-  throw new Error(CHATBOX_AI_PARSER_LICENSE_KEY_REQUIRED_ERROR)
-}
-
 function hasUsableSessionAttachmentRagLicense(): boolean {
   const settings = settingsStore.getState()
   if (!settings.licenseKey) {
@@ -370,48 +353,10 @@ async function parseFileWithLocalParser(file: File): Promise<ParsedAttachmentCon
   }
 }
 
-async function fallbackToChatboxAIParser(
-  file: File,
-  reason: 'local_parser_failed' | 'empty_content'
-): Promise<ParsedAttachmentContent> {
-  log.warn(`Falling back to Chatbox AI parser for "${file.name}" due to ${reason}`)
-
-  try {
-    return await parseFileWithChatboxAI(file)
-  } catch (error) {
-    log.error(`Chatbox AI fallback parsing failed for "${file.name}":`, error)
-    if (isStorageQuotaError(error)) {
-      throw new FilePreprocessFailure(FILE_STORAGE_QUOTA_EXCEEDED_ERROR, 'cloud_parse', error)
-    }
-    if (
-      error instanceof Error &&
-      (error.message === EMPTY_ATTACHMENT_CONTENT_ERROR ||
-        error.message === CHATBOX_AI_PARSER_LICENSE_KEY_REQUIRED_ERROR ||
-        error.message === 'license_key_required')
-    ) {
-      throw error
-    }
-    throw new Error('chatbox_ai_parser_failed')
-  }
-}
-
-function shouldFallbackToChatboxAI(options: LocalParserFallbackOptions): boolean {
-  return isChatboxAIFallbackAllowed(options) && canFallbackToChatboxAI()
-}
-
-async function parseFileWithLocalFallback(
-  file: File,
-  options: LocalParserFallbackOptions = {}
-): Promise<ParsedAttachmentContent> {
+async function parseFileWithLocalFallback(file: File): Promise<ParsedAttachmentContent> {
   try {
     const result = await parseFileWithLocalParser(file)
     if (!hasParsedText(result.content)) {
-      if (shouldFallbackToChatboxAI(options)) {
-        return await fallbackToChatboxAIParser(file, 'empty_content')
-      }
-      if (isChatboxAIFallbackAllowed(options)) {
-        requireChatboxAIParserLicense()
-      }
       throw new FilePreprocessFailure(
         EMPTY_ATTACHMENT_CONTENT_ERROR,
         'local_parse',
@@ -426,12 +371,8 @@ async function parseFileWithLocalFallback(
       throw error
     }
 
-    if (error instanceof Error && error.message === CHATBOX_AI_PARSER_LICENSE_KEY_REQUIRED_ERROR) {
-      throw error
-    }
-
-    // Encrypted or oversized PDFs cannot be recovered by the cloud parser either,
-    // so surface the specific error directly instead of wasting a fallback upload.
+    // Encrypted or oversized PDFs cannot be recovered remotely, so surface the
+    // specific error directly; Folios has no cloud document-parse fallback.
     const errorCode = error instanceof Error ? error.message : ''
     if (NON_RECOVERABLE_LOCAL_PARSER_ERROR_CODES.has(errorCode)) {
       throw error
@@ -441,41 +382,10 @@ async function parseFileWithLocalFallback(
       throw new FilePreprocessFailure(FILE_STORAGE_QUOTA_EXCEEDED_ERROR, 'local_parse', error)
     }
 
-    if (shouldFallbackToChatboxAI(options)) {
-      return await fallbackToChatboxAIParser(file, 'local_parser_failed')
-    }
-
-    if (isChatboxAIFallbackAllowed(options)) {
-      requireChatboxAIParserLicense()
-    }
-
     if (errorCode === 'local_parser_failed') {
       throw error
     }
     throw new FilePreprocessFailure('local_parser_failed', 'local_parse', error)
-  }
-}
-
-/**
- * Parse file using Chatbox AI cloud service
- */
-async function parseFileWithChatboxAI(file: File): Promise<ParsedAttachmentContent> {
-  const licenseKey = settingActions.getLicenseKey()
-  if (!licenseKey) {
-    requireChatboxAIParserLicense()
-  }
-  const uploadedKey = await remote.uploadAndCreateUserFile(licenseKey, file)
-
-  // Get uploaded file content
-  const content = (await storage.getBlob(uploadedKey).catch(() => '')) || ''
-
-  try {
-    if (!hasParsedText(content)) {
-      throw new Error(EMPTY_ATTACHMENT_CONTENT_ERROR)
-    }
-    return { content, tokenCountMap: {}, parserType: 'chatbox-ai' }
-  } finally {
-    await storage.delBlob(uploadedKey).catch(() => undefined)
   }
 }
 
@@ -540,9 +450,7 @@ async function parsePickedAsset(
 
   if (isTextFile) {
     log.debug(`Text file detected, using local parser: ${asset.name}`)
-    return parseFileWithLocalFallback(file, {
-      allowChatboxAIFallback: options.source !== 'pasted-text',
-    })
+    return parseFileWithLocalFallback(file)
   }
 
   const parserConfig = getEffectiveDocumentParserConfig()
@@ -551,9 +459,10 @@ async function parsePickedAsset(
     case 'none':
       throw new Error('document_parser_not_configured')
     case 'local':
-      return parseFileWithLocalFallback(file)
     case 'chatbox-ai':
-      return parseFileWithLocalFallback(file, { forceChatboxAIFallback: true })
+      // Legacy persisted chatbox-ai settings normalize to local; never call
+      // the removed Chatbox cloud parser.
+      return parseFileWithLocalFallback(file)
     case 'mineru': {
       const apiToken = parserConfig.mineru?.apiToken
       if (!apiToken) {

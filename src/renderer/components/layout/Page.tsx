@@ -4,7 +4,6 @@ import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
 import Divider from '../common/Divider'
 import { TitleBarContent } from './AppTitleBar'
-import { MobileWebDownloadBanner } from './DesktopDownloadReminder'
 import WindowControls from './WindowControls'
 
 export type PageHeaderProps = {
@@ -68,7 +67,6 @@ export const PageHeader: FC<PageHeaderProps> = ({ title, left, right }) => {
         <WindowControls className="-mr-3 ml-2" />
       </Flex>
       <Divider />
-      <MobileWebDownloadBanner />
     </>
   )
 }

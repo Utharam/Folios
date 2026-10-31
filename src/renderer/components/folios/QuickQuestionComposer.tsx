@@ -13,6 +13,8 @@ import { createRoomSession, NoModelConfiguredError } from '@/stores/session/room
 export interface QuickQuestionComposerProps {
   open: boolean
   onClose: () => void
+  ruleName: string
+  onChangeRule: () => void
 }
 
 /**
@@ -20,7 +22,7 @@ export interface QuickQuestionComposerProps {
  * an unsorted discussion, and a missing model becomes a setup path instead of a
  * failed session.
  */
-export default function QuickQuestionComposer({ open, onClose }: QuickQuestionComposerProps) {
+export default function QuickQuestionComposer({ open, onClose, ruleName, onChangeRule }: QuickQuestionComposerProps) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { providers } = useProviders()
@@ -74,6 +76,19 @@ export default function QuickQuestionComposer({ open, onClose }: QuickQuestionCo
         <Text size="xs" c="chatbox-tertiary">
           {t('Ask a quick question in Unsorted.')}
         </Text>
+        <Group justify="space-between" gap="xs" wrap="nowrap">
+          <Text size="xs" c="chatbox-secondary" className="min-w-0 truncate">
+            {t('Unsorted rule')}: <span data-testid="composer-rule-name">{ruleName}</span>
+          </Text>
+          <Button
+            variant="subtle"
+            size="compact-xs"
+            onClick={onChangeRule}
+            aria-label={t('Change Unsorted rule') ?? undefined}
+          >
+            {t('Change')}
+          </Button>
+        </Group>
         <Textarea
           aria-label={t('Question') ?? undefined}
           placeholder={t('What do you want to know?') ?? ''}

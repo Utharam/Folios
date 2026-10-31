@@ -244,7 +244,7 @@ describe('preprocessFile local parser fallback', () => {
   )
 
   it.each(['local', 'chatbox-ai'] as const)(
-    'falls back for a malformed mobile Office document with %s selected and a license',
+    'surfaces a local parser failure for a malformed mobile Office document with %s selected and a license',
     async (type) => {
       parserState.type = type
       const platform = (await import('@/platform')).default
@@ -255,16 +255,16 @@ describe('preprocessFile local parser fallback', () => {
         blobStore.set('office-remote', 'Cloud Office text')
         mockUploadAndCreateUserFile.mockResolvedValueOnce('office-remote')
         const result = await prepareFileAttachment(createFile('bad.docx'), { provider: '', modelId: '' })
-        expect(result.error).toBeUndefined()
-        expect(result.content).toBe('Cloud Office text')
-        expect(mockUploadAndCreateUserFile).toHaveBeenCalled()
+        expect(result.error).toBe('local_parser_failed')
+        expect(result.content).toBe('')
+        expect(mockUploadAndCreateUserFile).not.toHaveBeenCalled()
       } finally {
         Object.assign(platform, previous)
       }
     }
   )
 
-  it('falls back to Chatbox AI when local parsing throws and a license is active', async () => {
+  it('does not upload to Chatbox when local parsing throws and a legacy license exists', async () => {
     const file = createFile('report.pdf')
     blobStore.set('remote-key', 'remote parsed content')
     mockParseFileLocally.mockRejectedValueOnce(new Error('local failed'))
@@ -273,13 +273,13 @@ describe('preprocessFile local parser fallback', () => {
     const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
 
     expect(mockParseFileLocally).toHaveBeenCalledWith(file)
-    expect(mockUploadAndCreateUserFile).toHaveBeenCalledWith('licensed-key', file)
-    expect(result.error).toBeUndefined()
-    expect(result.content).toBe('remote parsed content')
-    expect(result.storageKey).toBe(`file:/tmp/${file.name}-${file.size}-${file.lastModified}`)
+    expect(mockUploadAndCreateUserFile).not.toHaveBeenCalled()
+    expect(result.error).toBe('local_parser_failed')
+    expect(result.content).toBe('')
+    expect(result.storageKey).toBe('')
   })
 
-  it('falls back to Chatbox AI when local parsing returns empty content and a license is active', async () => {
+  it('returns the local empty-content error without a cloud fallback when a legacy license exists', async () => {
     const file = createFile('empty.pdf')
     blobStore.set('local-key', '   \n\t')
     blobStore.set('remote-key', 'remote recovered content')
@@ -289,27 +289,13 @@ describe('preprocessFile local parser fallback', () => {
     const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
 
     expect(mockParseFileLocally).toHaveBeenCalledWith(file)
-    expect(mockUploadAndCreateUserFile).toHaveBeenCalledWith('licensed-key', file)
-    expect(result.error).toBeUndefined()
-    expect(result.content).toBe('remote recovered content')
-  })
-
-  it('rejects empty content returned by the Chatbox AI fallback', async () => {
-    const file = createFile('empty-cloud-result.pdf')
-    blobStore.set('local-key', '   \n\t')
-    blobStore.set('remote-key', '   \n\t')
-    mockParseFileLocally.mockResolvedValueOnce({ isSupported: true, key: 'local-key' })
-    mockUploadAndCreateUserFile.mockResolvedValueOnce('remote-key')
-
-    const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
-
-    expect(mockUploadAndCreateUserFile).toHaveBeenCalledWith('licensed-key', file)
+    expect(mockUploadAndCreateUserFile).not.toHaveBeenCalled()
+    expect(result.error).toBe('empty_attachment_content')
     expect(result.content).toBe('')
     expect(result.storageKey).toBe('')
-    expect(result.error).toBe('empty_attachment_content')
   })
 
-  it('falls back to Chatbox AI for text files when local parsing fails', async () => {
+  it('does not upload text files when local parsing fails', async () => {
     const file = createFile('readme.txt', 'text content')
     blobStore.set('remote-key', 'remote text content')
     mockParseFileLocally.mockRejectedValueOnce(new Error('local failed'))
@@ -317,9 +303,9 @@ describe('preprocessFile local parser fallback', () => {
 
     const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
 
-    expect(mockUploadAndCreateUserFile).toHaveBeenCalledWith('licensed-key', file)
-    expect(result.error).toBeUndefined()
-    expect(result.content).toBe('remote text content')
+    expect(mockUploadAndCreateUserFile).not.toHaveBeenCalled()
+    expect(result.error).toBe('local_parser_failed')
+    expect(result.content).toBe('')
   })
 
   it('does not fall back to Chatbox AI for pasted text when local processing fails', async () => {
@@ -346,7 +332,7 @@ describe('preprocessFile local parser fallback', () => {
     expect(result.error).toBe('empty_attachment_content')
   })
 
-  it('prompts for a license when local parsing throws without a key', async () => {
+  it('returns the local parser failure when local parsing throws without a key', async () => {
     const file = createFile('no-license.pdf')
     licenseState.key = undefined
     mockParseFileLocally.mockRejectedValueOnce(new Error('local failed'))
@@ -356,11 +342,14 @@ describe('preprocessFile local parser fallback', () => {
     expect(mockUploadAndCreateUserFile).not.toHaveBeenCalled()
     expect(result.content).toBe('')
     expect(result.storageKey).toBe('')
-    expect(result.error).toBe('chatbox_ai_parser_license_key_required')
-    expect(mockReportError).not.toHaveBeenCalled()
+    expect(result.error).toBe('local_parser_failed')
+    expect(mockReportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'local_parser_failed' }),
+      expect.objectContaining({ tags: expect.objectContaining({ preprocess_stage: 'local_parse' }) })
+    )
   })
 
-  it('prompts for a license when local parsing returns empty content without a key', async () => {
+  it('returns the local empty-content error without a key', async () => {
     const file = createFile('empty-without-license.pdf')
     licenseState.key = undefined
     mockParseFileLocally.mockResolvedValueOnce({ isSupported: true, key: 'missing-local-key' })
@@ -370,11 +359,14 @@ describe('preprocessFile local parser fallback', () => {
     expect(mockUploadAndCreateUserFile).not.toHaveBeenCalled()
     expect(result.content).toBe('')
     expect(result.storageKey).toBe('')
-    expect(result.error).toBe('chatbox_ai_parser_license_key_required')
-    expect(mockReportError).not.toHaveBeenCalled()
+    expect(result.error).toBe('empty_attachment_content')
+    expect(mockReportError).toHaveBeenCalledWith(
+      expect.objectContaining({ message: 'empty_attachment_content' }),
+      expect.objectContaining({ tags: expect.objectContaining({ preprocess_stage: 'local_parse' }) })
+    )
   })
 
-  it('prompts for a license when Chatbox AI parser is selected and local parsing fails without a key', async () => {
+  it('treats a legacy Chatbox AI parser selection as local parsing', async () => {
     parserState.type = 'chatbox-ai'
     const file = createFile('cloud-without-license.pdf')
     licenseState.key = undefined
@@ -385,7 +377,7 @@ describe('preprocessFile local parser fallback', () => {
     expect(mockUploadAndCreateUserFile).not.toHaveBeenCalled()
     expect(result.content).toBe('')
     expect(result.storageKey).toBe('')
-    expect(result.error).toBe('chatbox_ai_parser_license_key_required')
+    expect(result.error).toBe('local_parser_failed')
     expect(mockReportError).not.toHaveBeenCalled()
   })
 
@@ -623,25 +615,20 @@ describe('preprocessFile local parser fallback', () => {
     expect(result.error).toBe('empty_attachment_content')
   })
 
-  it('preserves storage quota failures thrown during the cloud parser fallback', async () => {
+  it('reports local parser failures without attempting a cloud upload', async () => {
     const file = createFile('report.pdf')
-    const quotaError = new Error('QuotaExceededError: the current transaction exceeded its quota limitations')
-    quotaError.name = 'QuotaExceededError'
     mockParseFileLocally.mockRejectedValue(new Error('local failed'))
-    mockUploadAndCreateUserFile.mockRejectedValue(quotaError)
 
     const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
 
-    // Initial attempt + one post-cleanup retry
-    expect(mockUploadAndCreateUserFile).toHaveBeenCalledTimes(2)
-    expect(result.error).toBe('file_storage_quota_exceeded')
+    expect(mockUploadAndCreateUserFile).not.toHaveBeenCalled()
+    expect(result.error).toBe('local_parser_failed')
     expect(mockReportError).toHaveBeenCalledWith(
-      expect.objectContaining({ message: 'file_storage_quota_exceeded' }),
+      expect.objectContaining({ message: 'local_parser_failed' }),
       expect.objectContaining({
         tags: expect.objectContaining({
-          error_type: 'QuotaExceededError',
-          preprocess_stage: 'cloud_parse',
-          user_error_code: 'file_storage_quota_exceeded',
+          preprocess_stage: 'local_parse',
+          user_error_code: 'local_parser_failed',
         }),
       })
     )
@@ -703,7 +690,7 @@ describe('preprocessFile local parser fallback', () => {
     expect(result.parserType).toBe('local')
   })
 
-  it('falls back to Chatbox AI when Chatbox AI parser is selected and local parsing is unsupported', async () => {
+  it('surfaces unsupported local parsing without a cloud upload when Chatbox AI parser is selected', async () => {
     parserState.type = 'chatbox-ai'
     const file = createFile('cloud-fallback.docx')
     blobStore.set('remote-key', 'remote parsed document')
@@ -713,10 +700,10 @@ describe('preprocessFile local parser fallback', () => {
     const result = await prepareFileAttachment(file, { provider: '', modelId: '' })
 
     expect(mockParseFileLocally).toHaveBeenCalledWith(file)
-    expect(mockUploadAndCreateUserFile).toHaveBeenCalledWith('licensed-key', file)
-    expect(result.error).toBeUndefined()
-    expect(result.content).toBe('remote parsed document')
-    expect(result.parserType).toBe('chatbox-ai')
+    expect(mockUploadAndCreateUserFile).not.toHaveBeenCalled()
+    expect(result.error).toBe('local_parser_failed')
+    expect(result.content).toBe('')
+    expect(result.parserType).toBeUndefined()
   })
 
   it('keeps high-token attachments inline when parsed content stays below byte threshold', async () => {

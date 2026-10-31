@@ -48,7 +48,6 @@ import { useI18nEffect } from '@/hooks/useI18nEffect'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import useScreenChange from '@/hooks/useScreenChange'
 import useShortcut from '@/hooks/useShortcut'
-import useVersion from '@/hooks/useVersion'
 import '@/modals'
 import { rendererApplication } from '@/app/renderer-application'
 import DbSchemaGuardDialog from '@/components/DbSchemaGuardDialog'
@@ -75,7 +74,6 @@ function getSessionIdFromPathname(pathname: string): string | null {
 
 import { initOnboardingStore, onboardingStore } from '@/stores/onboardingStore'
 import * as premiumActions from '@/stores/premiumActions'
-import * as settingActions from '@/stores/settingActions'
 import { initSettingsStore, settingsStore, useLanguage, useSettingsStore, useTheme } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
 import { CHATBOX_BUILD_PLATFORM } from '@/variables'
@@ -168,7 +166,6 @@ function Root() {
   const { t } = useTranslation()
   const startupTranslation = useRef(t)
 
-  const { isExceeded } = useVersion()
   const location = useLocation()
   const startupPathname = useRef(location.pathname)
   const spellCheck = useSettingsStore((state) => state.spellCheck)
@@ -208,30 +205,11 @@ function Root() {
         return
       }
 
-      // Skip guide-related checks if already on guide, dev tools, or settings/mcp page
-      if (
-        location.pathname === '/guide' ||
-        location.pathname.startsWith('/dev') ||
-        location.pathname === '/settings/mcp'
-      ) {
-        initialized.current = true
-        return
-      }
-
+      // Folios onboarding lives on the landing page (Liza and setup CTAs).
+      // Never auto-redirect first-run users to the legacy Chatbox guide.
       initialized.current = true
-
-      // Check if user needs onboarding guide
-      // Conditions: not completed onboarding AND no valid config
-      const onboardingCompleted = onboardingStore.getState().completed
-      const needsSetup = settingActions.needEditSetting()
-
-      // Auto-navigate to guide for new users who need setup
-      if (!isExceeded && !onboardingCompleted && needsSetup) {
-        router.navigate({ to: '/guide', replace: true })
-        return
-      }
     })()
-  }, [location.pathname, location.search, isExceeded])
+  }, [location.pathname, location.search])
 
   const titleBarHeight = useAppTitleBarHeight()
 

@@ -1,4 +1,3 @@
-import { getBuiltinServerConfig } from '@/packages/mcp/builtin'
 import { mcpController } from '@/packages/mcp/controller'
 import platform from '@/platform'
 import { initSettingsStore } from '@/stores/settingsStore'
@@ -25,12 +24,10 @@ function monitorServerStatus() {
 
 initSettingsStore()
   .then((settings) => {
-    const { mcp, licenseKey } = settings
-    const servers = [
-      ...(mcp.enabledBuiltinServers || []).map((id) => getBuiltinServerConfig(id, licenseKey)).filter((s) => !!s),
-      ...(mcp.servers || []), // user defined servers
-    ]
-    console.info(`mcp bootstrap ${servers.length} servers, with license key: ${!!licenseKey}`)
+    // Folios never starts Chatbox-hosted built-in MCP servers. Built-in ids
+    // remain inert legacy settings; only user-defined servers are connected.
+    const servers = [...(settings.mcp.servers || [])]
+    console.info(`mcp bootstrap ${servers.length} custom servers`)
     mcpController.bootstrap(servers)
     if (NODE_ENV === 'development') {
       monitorServerStatus()

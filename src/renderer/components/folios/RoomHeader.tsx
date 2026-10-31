@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/layout/Page'
 import { useRoomMemory } from '@/hooks/useRoomMemory'
 import { DEFAULT_RULE_ID } from '@/stores/rulesStore'
+import FoliosMenu from './FoliosMenu'
 import RuleSwitcher from './RuleSwitcher'
 
 export interface RoomHeaderProps {
@@ -54,6 +55,7 @@ export default function RoomHeader({ room, onSelectRule, onOpenSettings }: RoomH
           >
             <IconSettings size={17} stroke={1.7} />
           </ActionIcon>
+          <FoliosMenu />
         </Flex>
       }
     />
