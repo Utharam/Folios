@@ -72,8 +72,8 @@ export function isSlotPresetOn(slotId: ModelRigSlotId, settings: Settings, pictu
       // Chatbox AI cloud parsing is no longer a selectable parser preset.
       return false
     case 'search':
-      // Chatbox's licensed "build-in" search is no longer a selectable provider;
-      // every search provider is now user-configured (BYOK).
+      // Search has no app-provided preset: Tavily, Serper and SearXNG are all
+      // user-configured (BYOK).
       return false
     case 'image':
       return !picture

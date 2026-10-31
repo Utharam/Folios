@@ -127,8 +127,8 @@ describe('model rig slot settings', () => {
       defaultEmbeddingModel: undefined,
       defaultRerankModel: undefined,
     })
-    // The licensed Chatbox "build-in" search provider no longer exists; presets
-    // reset the search provider to the BYOK Tavily default instead.
+    // Search has no app-provided preset; presets reset the provider to the BYOK
+    // Tavily default instead.
     expect(applyAllPresetsExtension(current).webSearch.provider).toBe('tavily')
     expect(applyAllPresetsExtension(current).documentParser?.type).toBe('local')
     expect(applyAllPresetsExtension(current).webSearch.tavilyApiKey).toBe('secret')
@@ -231,6 +231,20 @@ describe('model rig slot tests', () => {
     })
     expect(result.status).toBe('fail')
     expect(result.error).toMatch(/Serper API key/i)
+  })
+
+  test('web search slot reports a missing SearXNG URL', async () => {
+    const result = await runSlotTest('search', {
+      settings: settings({ extension: { webSearch: { provider: 'searxng' } } }),
+      configuredProviderIds: new Set(),
+      hasLicense: false,
+      isDesktopLike: true,
+      pingChat: async () => undefined,
+      testMineru: async () => true,
+      searchWeb: () => Promise.reject(new Error('search should not run without a URL')),
+    })
+    expect(result.status).toBe('fail')
+    expect(result.error).toMatch(/SearXNG URL/i)
   })
 
   test('local document parser passes without a network call', async () => {

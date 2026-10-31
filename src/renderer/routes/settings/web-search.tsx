@@ -22,7 +22,7 @@ async function checkTavily(apiKey: string) {
   await ofetch('https://api.tavily.com/search', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: { query: 'Chatbox', search_depth: 'basic', include_domains: [], exclude_domains: [] },
+    body: { query: 'Folios', search_depth: 'basic', include_domains: [], exclude_domains: [] },
   })
 }
 
@@ -30,7 +30,7 @@ async function checkSerper(apiKey: string) {
   await ofetch('https://google.serper.dev/search', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-API-KEY': apiKey },
-    body: { q: 'Chatbox' },
+    body: { q: 'Folios' },
   })
 }
 
@@ -72,7 +72,12 @@ export function RouteComponent() {
     setSettings({ extension: { ...extension, webSearch: { ...webSearch, ...patch } } })
 
   return (
-    <SettingsPage title={t('Web Search')} description={t('The search service used when a model searches the web.')}>
+    <SettingsPage
+      title={t('Web Search')}
+      description={t(
+        'Search is off until you add your own provider key or SearXNG URL. Folios does not provide search.'
+      )}
+    >
       <SettingsSection title={t('Search Provider')}>
         <SettingRow
           id="search-provider"
@@ -100,7 +105,7 @@ export function RouteComponent() {
             onChange={(searxngBaseUrl) => updateWebSearch({ searxngBaseUrl })}
             placeholder="https://searx.example.com"
             check={async (url) => {
-              await new SearxngSearch(url).search('Chatbox')
+              await new SearxngSearch(url).search('Folios')
             }}
             failureMessage={t('Connection failed!')}
           />
@@ -115,7 +120,7 @@ export function RouteComponent() {
             onChange={(tavilyApiKey) => updateWebSearch({ tavilyApiKey })}
             check={checkTavily}
             failureMessage={t('API key invalid!')}
-            getKeyUrl="https://app.tavily.com?utm_source=chatbox"
+            getKeyUrl="https://app.tavily.com"
           />
         )}
         {provider === 'serper' && (

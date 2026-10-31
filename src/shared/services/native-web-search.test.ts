@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import { formatNativeWebSearchContext, hasNativeWebSearchConfiguration, searchNativeWeb } from './native-web-search'
+import {
+  defaultNativeWebSearchSettings,
+  formatNativeWebSearchContext,
+  hasNativeWebSearchConfiguration,
+  nativeWebSearchProviderOptions,
+  normalizeNativeWebSearchSettings,
+  searchNativeWeb,
+} from './native-web-search'
 
 function mockFetchResponse(body: unknown, ok = true, status = 200) {
   return vi.fn(async () => ({
@@ -10,63 +17,37 @@ function mockFetchResponse(body: unknown, ok = true, status = 200) {
 }
 
 describe('native web search', () => {
-  it('detects configuration presence per provider', () => {
+  it('offers only the native BYOK providers', () => {
+    expect(nativeWebSearchProviderOptions).toEqual([
+      { id: 'tavily', label: 'Tavily' },
+      { id: 'searxng', label: 'SearXNG' },
+    ])
+  })
+
+  it('defaults to Tavily and rejects removed providers', () => {
+    expect(defaultNativeWebSearchSettings.provider).toBe('tavily')
+    expect(normalizeNativeWebSearchSettings(undefined)).toEqual({
+      enabled: undefined,
+      provider: 'tavily',
+      apiKey: '',
+      apiHost: '',
+    })
+    expect(normalizeNativeWebSearchSettings({ provider: 'searxng' }).provider).toBe('searxng')
+    expect(normalizeNativeWebSearchSettings({ provider: 'bing' as never }).provider).toBe('tavily')
+    expect(normalizeNativeWebSearchSettings({ provider: 'build-in' as never }).provider).toBe('tavily')
+    expect(normalizeNativeWebSearchSettings({ provider: 'bocha' as never }).provider).toBe('tavily')
+    expect(normalizeNativeWebSearchSettings({ provider: 'querit' as never }).provider).toBe('tavily')
+  })
+
+  it('detects configuration presence per provider without a Chatbox license', () => {
     expect(hasNativeWebSearchConfiguration({ provider: 'tavily', apiKey: '' })).toBe(false)
     expect(hasNativeWebSearchConfiguration({ provider: 'tavily', apiKey: '  ' })).toBe(false)
     expect(hasNativeWebSearchConfiguration({ provider: 'tavily', apiKey: 'tvly-key' })).toBe(true)
-    expect(hasNativeWebSearchConfiguration({ provider: 'bing', apiKey: '' })).toBe(true)
-    expect(hasNativeWebSearchConfiguration({ provider: 'build-in', apiKey: '' })).toBe(false)
-    expect(hasNativeWebSearchConfiguration({ provider: 'build-in', apiKey: '' }, 'license-1')).toBe(true)
     expect(hasNativeWebSearchConfiguration({ provider: 'searxng', apiKey: '', apiHost: '' })).toBe(false)
+    expect(hasNativeWebSearchConfiguration({ provider: 'searxng', apiKey: '', apiHost: '   ' })).toBe(false)
     expect(hasNativeWebSearchConfiguration({ provider: 'searxng', apiKey: '', apiHost: 'https://search.test' })).toBe(
       true
     )
-  })
-
-  it('searches through the chatbox build-in endpoint with the license key and injected headers', async () => {
-    const fetchFn = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ data: { links: [{ title: 'Doc', url: 'https://doc.test', content: 'snippet' }] } }),
-    })) as unknown as typeof fetch
-    const items = await searchNativeWeb('chatbox', {
-      provider: 'build-in',
-      licenseKey: 'license-1',
-      chatboxApiOrigin: 'http://10.0.2.2:8095',
-      headers: { 'CHATBOX-PLATFORM': 'web', 'CHATBOX-VERSION': '1.2.3' },
-      fetchFn,
-    })
-    expect(items).toEqual([{ title: 'Doc', link: 'https://doc.test', snippet: 'snippet' }])
-    const call = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[0]
-    expect(call[0]).toBe('http://10.0.2.2:8095/api/tool/web-search')
-    expect(call[1].headers.Authorization).toBe('license-1')
-    // Injected Chatbox platform headers ride along (renderer afetch/headers parity).
-    expect(call[1].headers).toMatchObject({ 'CHATBOX-PLATFORM': 'web', 'CHATBOX-VERSION': '1.2.3' })
-  })
-
-  it('surfaces the chatbox error body when the build-in endpoint fails', async () => {
-    const fetchFn = vi.fn(async () => ({
-      ok: false,
-      status: 403,
-      json: async () => ({ error: 'License expired' }),
-    })) as unknown as typeof fetch
-    await expect(searchNativeWeb('chatbox', { provider: 'build-in', licenseKey: 'bad', fetchFn })).rejects.toThrow(
-      'License expired'
-    )
-  })
-
-  it('extracts bing results without DOMParser', async () => {
-    const html = `<ol id="b_results"><li class="b_algo"><h2><a href="https://one.test/page?a=1&amp;b=2">First &amp; Best</a></h2><div class="b_caption"><p>Snippet one</p></div></li><li class="b_algo"><h2><a href="https://two.test">Second<strong> result</strong></a></h2><p class="b_lineclamp2">Snippet two</p></li></ol>`
-    const fetchFn = vi.fn(async () => ({
-      ok: true,
-      status: 200,
-      text: async () => html,
-    })) as unknown as typeof fetch
-    const items = await searchNativeWeb('chatbox', { provider: 'bing', fetchFn })
-    expect(items).toEqual([
-      { title: 'First & Best', link: 'https://one.test/page?a=1&b=2', snippet: 'Snippet one' },
-      { title: 'Second result', link: 'https://two.test', snippet: 'Snippet two' },
-    ])
   })
 
   it('searches through the tavily-compatible endpoint with an injectable host', async () => {
@@ -79,7 +60,7 @@ describe('native web search', () => {
         { title: 'No link', content: 'no url' },
       ],
     })
-    const items = await searchNativeWeb('chatbox', {
+    const items = await searchNativeWeb('folios', {
       apiKey: 'key-1',
       apiHost: 'http://10.0.2.2:8091/',
       fetchFn,
@@ -91,7 +72,7 @@ describe('native web search', () => {
     ])
     const [url, init] = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[0]
     expect(url).toBe('http://10.0.2.2:8091/search')
-    expect(JSON.parse((init as RequestInit).body as string).query).toBe('chatbox')
+    expect(JSON.parse((init as RequestInit).body as string).query).toBe('folios')
     expect((init as RequestInit).headers).toMatchObject({ Authorization: 'Bearer key-1' })
   })
 
@@ -102,7 +83,7 @@ describe('native web search', () => {
         { title: '', url: 'https://invalid.test', content: 'ignored' },
       ],
     })
-    const items = await searchNativeWeb('chatbox mobile', {
+    const items = await searchNativeWeb('folios mobile', {
       provider: 'searxng',
       apiHost: 'https://search.test/',
       fetchFn,
@@ -110,7 +91,7 @@ describe('native web search', () => {
 
     expect(items).toEqual([{ title: 'One', link: 'https://one.test', snippet: 'first snippet' }])
     const [url, init] = (fetchFn as unknown as ReturnType<typeof vi.fn>).mock.calls[0]
-    expect(url).toBe('https://search.test/search?q=chatbox%20mobile&format=json')
+    expect(url).toBe('https://search.test/search?q=folios%20mobile&format=json')
     expect((init as RequestInit).headers).toEqual({ Accept: 'application/json' })
   })
 
@@ -120,12 +101,12 @@ describe('native web search', () => {
   })
 
   it('formats the search context block', () => {
-    const context = formatNativeWebSearchContext('chatbox', [
+    const context = formatNativeWebSearchContext('folios', [
       { title: 'One', link: 'https://one.test', snippet: 'first' },
     ])
     expect(context).toContain('<WEB_SEARCH_RESULTS>')
-    expect(context).toContain('query: chatbox')
+    expect(context).toContain('query: folios')
     expect(context).toContain('https://one.test')
-    expect(formatNativeWebSearchContext('chatbox', [])).toBe('')
+    expect(formatNativeWebSearchContext('folios', [])).toBe('')
   })
 })

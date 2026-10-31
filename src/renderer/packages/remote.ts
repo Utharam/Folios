@@ -604,24 +604,6 @@ export async function parseUserLinkFree(params: { url: string }) {
   return json
 }
 
-/**
- * Request seam for the Chatbox `build-in` web search provider. Mirrors
- * `getLicenseRequestOptions`: injects an afetch `fetchFn` (Chatbox error parsing + retry),
- * the API origin, and the Chatbox platform headers into the shared `searchNativeWeb` call.
- */
-export async function getChatboxWebSearchRequestOptions(): Promise<{
-  chatboxApiOrigin: string
-  fetchFn: typeof fetch
-  headers: Record<string, string>
-}> {
-  const afetch = await getAfetch()
-  return {
-    chatboxApiOrigin: getAPIOrigin(),
-    fetchFn: (input, init) => afetch(input, init, { parseChatboxRemoteError: true, retry: 2 }),
-    headers: await getChatboxHeaders(),
-  }
-}
-
 async function getLicenseRequestOptions(): Promise<NativeLicenseRequestOptions> {
   const afetch = await getAfetch()
   return {
