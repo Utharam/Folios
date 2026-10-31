@@ -27,6 +27,7 @@ pnpm build:web
 4. Add environment variables:
    - `NODE_VERSION=22.13.0`
    - `PNPM_VERSION=10.33.0` only if the build image does not honor `packageManager` on its own.
+   - `ELECTRON_SKIP_BINARY_DOWNLOAD=1` — the web build does not need the Electron binary; this keeps installs smaller and faster.
 
 Do not add provider keys, search keys, or any other secret to Pages. Folios never reads a server-side key.
 
