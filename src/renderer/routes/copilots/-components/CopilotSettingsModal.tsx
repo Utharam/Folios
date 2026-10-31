@@ -1,8 +1,20 @@
 import NiceModal, { useModal } from '@ebay/nice-modal-react'
-import { Avatar, Button, FileButton, Flex, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core'
+import {
+  Avatar,
+  Button,
+  FileButton,
+  Flex,
+  Select,
+  Stack,
+  Switch,
+  Text,
+  Textarea,
+  TextInput,
+  UnstyledButton,
+} from '@mantine/core'
 import { UNSORTED_ROOM_ID } from '@shared/folios'
-import { COPILOT_PROMPT_MAX_CHARS, type CopilotDetail } from '@shared/types'
-import { IconMessageCircle2Filled, IconPhoto, IconUpload } from '@tabler/icons-react'
+import type { CopilotDetail } from '@shared/types'
+import { IconFileText, IconMessageCircle2Filled, IconPhoto, IconUpload } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { v4 as uuidv4 } from 'uuid'
@@ -12,8 +24,10 @@ import { ScalableIcon } from '@/components/common/ScalableIcon'
 import { handleImageInputAndSave, ImageInStorage } from '@/components/Image'
 import { useCopilotMemory } from '@/hooks/useCopilots'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
+import { navigateToSettings } from '@/modals/settings-navigation'
 import { trackingEvent } from '@/packages/event'
 import { StorageKeyGenerator } from '@/storage/StoreStorage'
+import { DEFAULT_RULE_ID, readRules } from '@/stores/rulesStore'
 import { CopilotMemoriesList } from './CopilotMemoriesList'
 
 const MAX_IMAGE_SIZE = 5 * 1024 * 1024 // 5MB
@@ -25,6 +39,11 @@ export interface CopilotSettingsModalProps {
   mode?: 'create' | 'edit'
 }
 
+interface RuleOption {
+  value: string
+  label: string
+}
+
 const CopilotSettingsModal = NiceModal.create(
   ({ copilot, onSave, onDelete: _onDelete, mode = 'create' }: CopilotSettingsModalProps) => {
     const modal = useModal()
@@ -34,6 +53,8 @@ const CopilotSettingsModal = NiceModal.create(
     const [errors, setErrors] = useState<Record<string, string>>({})
     const { readEnabled: readCopilotMemoryEnabled, setEnabled: setCopilotMemory } = useCopilotMemory()
     const [memoryEnabled, setMemoryEnabled] = useState<boolean>()
+    const [ruleOptions, setRuleOptions] = useState<RuleOption[]>([])
+    const [activeRuleId, setActiveRuleId] = useState<string>(DEFAULT_RULE_ID)
     const isUnsortedRoom = formData?.id === UNSORTED_ROOM_ID
 
     useEffect(() => {
@@ -42,6 +63,7 @@ const CopilotSettingsModal = NiceModal.create(
       let active = true
       if (copilot) {
         setFormData({ ...copilot })
+        setActiveRuleId(copilot.activeRuleId ?? DEFAULT_RULE_ID)
         if (copilot.id === UNSORTED_ROOM_ID) {
           // Unsorted has no room memory of its own; it always follows global memory.
           setMemoryEnabled(false)
@@ -60,8 +82,15 @@ const CopilotSettingsModal = NiceModal.create(
           prompt: '',
           description: '',
         })
+        setActiveRuleId(DEFAULT_RULE_ID)
         setMemoryEnabled(true)
       }
+      readRules()
+        .then((rules) => {
+          if (!active) return
+          setRuleOptions(rules.map((rule) => ({ value: rule.id, label: rule.name })))
+        })
+        .catch((error) => console.error('CopilotSettingsModal: failed to load rules', error))
       setErrors({})
 
       // Snapshot the switch when the modal opens; it is applied on save like every
@@ -121,11 +150,6 @@ const CopilotSettingsModal = NiceModal.create(
       if (!formData.name?.trim()) {
         newErrors.name = t('cannot be empty')
       }
-      if (!formData.prompt?.trim()) {
-        newErrors.prompt = t('cannot be empty')
-      } else if (formData.prompt.trim().length > COPILOT_PROMPT_MAX_CHARS) {
-        newErrors.prompt = t('Prompt cannot exceed {{max}} characters', { max: COPILOT_PROMPT_MAX_CHARS })
-      }
 
       setErrors(newErrors)
       return Object.keys(newErrors).length === 0
@@ -136,15 +160,22 @@ const CopilotSettingsModal = NiceModal.create(
       modal.hide()
     }
 
+    const handleManageRules = () => {
+      handleClose()
+      navigateToSettings('/rules')
+    }
+
     const handleSave = () => {
       if (!formData || memoryEnabled === undefined) return
       if (!validate()) return
 
+      // The legacy `prompt` rides along untouched for migration compatibility;
+      // a room's instructions now come from the shared rule chosen by activeRuleId.
       const trimmedData = {
         createdAt: Date.now(),
         ...formData,
+        activeRuleId: activeRuleId || DEFAULT_RULE_ID,
         name: formData.name.trim(),
-        prompt: formData.prompt.trim(),
         description: formData.description?.trim(),
         updatedAt: Date.now(),
       }
@@ -312,29 +343,30 @@ const CopilotSettingsModal = NiceModal.create(
             autosize
           />
 
-          {/* Prompt Content */}
-          <Textarea
-            label={
-              <Text size="sm" fw={500}>
-                {t('Prompt Content')}
-                <Text component="span" c="red">
-                  *
+          {/* Active rule */}
+          <Stack gap={2}>
+            <Select
+              label={
+                <Text size="sm" fw={500}>
+                  {t('Active rule')}
                 </Text>
-              </Text>
-            }
-            placeholder={t('Copilot Prompt Demo') || ''}
-            value={formData.prompt || ''}
-            onChange={(e) => updateField('prompt', e.currentTarget.value)}
-            error={errors.prompt}
-            description={t('{{count}} / {{max}} characters', {
-              count: (formData.prompt || '').length,
-              max: COPILOT_PROMPT_MAX_CHARS,
-            })}
-            maxLength={COPILOT_PROMPT_MAX_CHARS}
-            minRows={5}
-            maxRows={10}
-            autosize
-          />
+              }
+              aria-label={t('Active rule') ?? undefined}
+              description={t('Its instructions apply to every discussion in this room.')}
+              data={ruleOptions}
+              value={activeRuleId}
+              onChange={(value) => setActiveRuleId(value ?? DEFAULT_RULE_ID)}
+              comboboxProps={{ withinPortal: true, withArrow: true }}
+            />
+            <UnstyledButton
+              onClick={handleManageRules}
+              aria-label={t('Manage rules') ?? undefined}
+              className="inline-flex w-fit items-center gap-1 rounded text-xs text-chatbox-tint-secondary hover:text-chatbox-tint-primary"
+            >
+              <ScalableIcon icon={IconFileText} size={14} />
+              {t('Manage rules')}
+            </UnstyledButton>
+          </Stack>
 
           {/* Memory */}
           <Stack gap="xs">

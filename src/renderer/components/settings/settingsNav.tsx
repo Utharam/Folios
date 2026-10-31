@@ -39,6 +39,7 @@ export type SettingsPageKey =
   | 'agent'
   | 'document-parser'
   | 'chat'
+  | 'rules'
   | 'context'
   | 'appearance'
   | 'hotkeys'
@@ -99,6 +100,7 @@ export function getSettingsNavGroups(): SettingsNavGroup[] {
       title: 'Chat',
       items: [
         { key: 'chat', label: 'Chat', icon: IconMessages, testId: TestId.settings.navChat },
+        { key: 'rules', label: 'Rules', icon: IconFileText },
         { key: 'context', label: 'Context & Compaction', icon: IconStack2, testId: TestId.settings.navContext },
       ],
     },
