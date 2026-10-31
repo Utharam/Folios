@@ -7,16 +7,23 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({
-  navigate: vi.fn(),
-  show: vi.fn(),
-  createRoomSession: vi.fn(),
-  submitNewUserMessage: vi.fn(),
-  createRoom: vi.fn(),
-  navigateToSettings: vi.fn(),
-  copilots: [] as CopilotDetail[],
-  providers: [] as Array<{ id: string }>,
-}))
+const mocks = vi.hoisted(() => {
+  class NoModelConfiguredError extends Error {
+    readonly name = 'NoModelConfiguredError'
+  }
+
+  return {
+    navigate: vi.fn(),
+    show: vi.fn(),
+    createRoomSession: vi.fn(),
+    submitNewUserMessage: vi.fn(),
+    createRoom: vi.fn(),
+    navigateToSettings: vi.fn(),
+    copilots: [] as CopilotDetail[],
+    providers: [] as Array<{ id: string }>,
+    NoModelConfiguredError,
+  }
+})
 
 vi.mock('react-i18next', () => ({
   useTranslation: () => ({
@@ -65,17 +72,11 @@ vi.mock('@/hooks/useCreateFolioRoom', () => ({
   useCreateFolioRoom: () => mocks.createRoom,
 }))
 
-vi.mock('@/stores/session/roomSessions', () => {
-  class NoModelConfiguredError extends Error {
-    readonly name = 'NoModelConfiguredError'
-  }
-
-  return {
-    createRoomSession: mocks.createRoomSession,
-    resolveDefaultSessionSettings: vi.fn(),
-    NoModelConfiguredError,
-  }
-})
+vi.mock('@/stores/session/roomSessions', () => ({
+  createRoomSession: mocks.createRoomSession,
+  resolveDefaultSessionSettings: vi.fn(),
+  NoModelConfiguredError: mocks.NoModelConfiguredError,
+}))
 
 vi.mock('@/stores/session/messages', () => ({
   submitNewUserMessage: mocks.submitNewUserMessage,
@@ -239,6 +240,19 @@ test('shows a provider setup action instead of creating a session when no provid
   fireEvent.click(screen.getByRole('button', { name: 'Set up a model' }))
 
   expect(mocks.navigateToSettings).toHaveBeenCalledWith('/provider')
+})
+
+test('shows the setup action and does not navigate when the session helper reports no model', async () => {
+  mocks.createRoomSession.mockRejectedValue(new mocks.NoModelConfiguredError())
+  renderLanding()
+  openComposer()
+
+  await sendQuestion('What changed?')
+
+  await waitFor(() => expect(screen.getByText('Set up a model before asking a question.')).toBeTruthy())
+  expect(mocks.createRoomSession).toHaveBeenCalledWith(UNSORTED_ROOM_ID)
+  expect(mocks.submitNewUserMessage).not.toHaveBeenCalled()
+  expect(mocks.navigate).not.toHaveBeenCalled()
 })
 
 test('opens Liza from the corner action', () => {

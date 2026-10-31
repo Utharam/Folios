@@ -1,5 +1,5 @@
 import NiceModal from '@ebay/nice-modal-react'
-import { Button, Flex, Stack, Text } from '@mantine/core'
+import { Button, Flex, Loader, Stack, Text } from '@mantine/core'
 import type { CopilotDetail } from '@shared/types'
 import { IconPlus } from '@tabler/icons-react'
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next'
 import DiscussionList from '@/components/folios/DiscussionList'
 import FoliosHeader from '@/components/folios/FoliosHeader'
 import RoomHeader from '@/components/folios/RoomHeader'
-import { useMyCopilots } from '@/hooks/useCopilots'
+import { useRoom } from '@/hooks/useRoom'
 import { useRoomDiscussions } from '@/hooks/useRoomDiscussions'
 import { navigateToSettings } from '@/modals/settings-navigation'
 import { addOrUpdateMyCopilot } from '@/stores/copilotStore'
@@ -23,8 +23,22 @@ export const Route = createFileRoute('/rooms/$roomId')({
 export function RoomPage() {
   const { t } = useTranslation()
   const { roomId } = Route.useParams()
-  const { copilots } = useMyCopilots()
-  const room = copilots.find((candidate) => candidate.id === roomId)
+  const { room, isLoading } = useRoom(roomId)
+
+  if (isLoading) {
+    return (
+      <div className="flex h-full flex-col">
+        <FoliosHeader backTo="/" title={t('Folios')} />
+        <div
+          role="status"
+          aria-label={t('Loading room') ?? undefined}
+          className="flex min-h-0 flex-1 items-center justify-center"
+        >
+          <Loader size="sm" />
+        </div>
+      </div>
+    )
+  }
 
   if (!room) {
     return (
