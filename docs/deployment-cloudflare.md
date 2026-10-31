@@ -4,8 +4,8 @@ Folios is a static PWA. There is no server runtime, no database, and no app-held
 
 ## 1. Prerequisites
 
-- A Cloudflare account.
-- This repository pushed to GitHub or GitLab.
+- A Cloudflare account with `utharam.in` on Cloudflare DNS (recommended).
+- The GitHub repository: https://github.com/Utharam/Folios
 - Node.js `22.13.0` and pnpm `10.33.0` (the version in `packageManager`).
 - A local production build that passes:
 
@@ -18,7 +18,7 @@ pnpm build:web
 ## 2. Create the Pages project
 
 1. In the Cloudflare dashboard, open **Workers & Pages → Create → Pages → Connect to Git**.
-2. Select this repository and the `folios` branch.
+2. Select `Utharam/Folios` and the `main` branch (the Folios app is pushed there).
 3. Use these build settings:
    - **Framework preset:** None
    - **Build command:** `pnpm build:web`
@@ -34,15 +34,15 @@ Do not add provider keys, search keys, or any other secret to Pages. Folios neve
 
 Save and deploy. Cloudflare installs dependencies with pnpm and runs the web build. The output directory contains `index.html`, `manifest.webmanifest`, `sw.js`, `_redirects`, `_headers`, and the Folios icons.
 
-Open `https://<project>.pages.dev` and confirm the landing page and `/about` render.
+Open `https://folios.pages.dev` (or the project's assigned `*.pages.dev` hostname) and confirm the landing page and `/about` render.
 
 ## 4. Custom domain
 
 1. Open the Pages project → **Custom domains** → **Set up a custom domain**.
-2. Enter `<your-domain>`.
-3. If the domain uses Cloudflare DNS, Cloudflare creates the record automatically. Otherwise add a `CNAME` at your DNS provider:
-   - **Name:** `<your-domain>` (or the subdomain, e.g. `app`)
-   - **Target:** `<project>.pages.dev`
+2. Enter `folios.utharam.in`.
+3. If `utharam.in` uses Cloudflare DNS, Cloudflare creates the record automatically. Otherwise add a `CNAME` at your DNS provider:
+   - **Name:** `folios`
+   - **Target:** `folios.pages.dev`
 4. Wait for the certificate to become active, then enable **Always Use HTTPS**.
 
 The app is served at the root path. Do not deploy it under a subpath.
@@ -69,7 +69,7 @@ For CI, keep `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` in the CI secret
 
 ## 7. Verify the deployment
 
-- Load `https://<your-domain>/` and `https://<your-domain>/about`.
+- Load `https://folios.utharam.in/` and `https://folios.utharam.in/about`.
 - The title bar and About page show the Folios wordmark; there is no Chatbox logo or chat-bubble mark.
 - DevTools → Application → Manifest: name `Folios`, icons 180, 192, 512, and maskable 512.
 - DevTools → Application → Service workers: `sw.js` is registered; its response has `Cache-Control: no-cache`.
@@ -84,4 +84,4 @@ Hosting Folios is distribution under GPLv3. Publish the corresponding source and
 - `FOLIOS_SOURCE_URL` in `src/shared/brand.ts` (used by the About page).
 - The source link in `README.md`.
 
-The current placeholder is `https://github.com/your-org/folios`. Replace it with the owner's real public repository before announcing the deployment.
+The public source is `https://github.com/Utharam/Folios`. Keep it publicly reachable for the hosted app.

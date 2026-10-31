@@ -289,7 +289,7 @@ export default defineConfig(({ mode }) => {
                 id: '/',
                 name: 'Folios',
                 short_name: 'Folios',
-                description: 'A quiet workspace for serious discussions.',
+                description: 'Folios by Utharam — a quiet, local-first workspace for serious discussions.',
                 lang: 'en',
                 start_url: '/',
                 scope: '/',

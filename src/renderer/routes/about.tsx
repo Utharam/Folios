@@ -1,5 +1,12 @@
 import { Anchor, Container, Divider, Flex, Image, Stack, Text, Title } from '@mantine/core'
-import { FOLIOS_NAME, FOLIOS_SOURCE_URL, FOLIOS_TAGLINE, FOLIOS_UPSTREAM_URL } from '@shared/brand'
+import {
+  FOLIOS_NAME,
+  FOLIOS_SOURCE_URL,
+  FOLIOS_TAGLINE,
+  FOLIOS_UPSTREAM_URL,
+  UTHARAM_NAME,
+  UTHARAM_URL,
+} from '@shared/brand'
 import { IconArrowLeft } from '@tabler/icons-react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
@@ -43,6 +50,11 @@ function RouteComponent() {
                 {FOLIOS_NAME}
               </Title>
               <Text size="sm" c="chatbox-tertiary">
+                by{' '}
+                <Anchor href={UTHARAM_URL} target="_blank" rel="noreferrer" size="sm" underline="hover">
+                  {UTHARAM_NAME}
+                </Anchor>
+                {' · '}
                 {versionLabel}
               </Text>
               <Text size="sm">{FOLIOS_TAGLINE}</Text>
@@ -51,8 +63,8 @@ function RouteComponent() {
 
           <Stack gap="sm">
             <Text>
-              Folios is a local-first workspace for long-running discussions and research. Bring your own model keys;
-              your conversations stay on this device.
+              {FOLIOS_NAME} by {UTHARAM_NAME} is a local-first workspace for long-running discussions and research.
+              Bring your own model keys; your conversations stay on this device.
             </Text>
             <Text c="chatbox-tertiary">
               No account. No Folios server. Data stays in your browser, and requests go only to the model and search

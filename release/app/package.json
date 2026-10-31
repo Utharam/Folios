@@ -4,9 +4,8 @@
   "version": "1.24.0",
   "description": "A quiet, local-first workspace for serious discussions.",
   "author": {
-    "name": "Mediocre Company",
-    "email": "hi@chatboxai.com",
-    "url": "https://github.com/chatboxai"
+    "name": "Utharam",
+    "url": "https://utharam.in"
   },
   "main": "./dist/main/main.js",
   "scripts": {

@@ -2,9 +2,12 @@
 
 ## Name
 
-Folios. A room may be called a folio in marketing copy; the app UI keeps “room.”
+Folios by [Utharam](https://utharam.in). A room may be called a folio in marketing copy; the app UI keeps “room.”
 
 Tagline: **A quiet workspace for serious discussions.**
+
+Production origin: **https://folios.utharam.in**  
+Source: **https://github.com/Utharam/Folios**
 
 ## Mark
 
@@ -37,7 +40,7 @@ Tagline: **A quiet workspace for serious discussions.**
 - About intro: “Folios is a local-first workspace for long-running discussions and research. Bring your own model keys; your conversations stay on this device.”
 - Privacy: “No account. No Folios server. Data stays in your browser, and requests go only to the model and search providers you configure.”
 - Attribution: “Folios is an independent fork of Chatbox CE, licensed under GPLv3. Upstream: https://github.com/chatboxai/chatbox.”
-- Fork source URL: placeholder until the owner provides the public repository URL.
+- Fork source: https://github.com/Utharam/Folios
 
 ## Surfaces to brand
 

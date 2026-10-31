@@ -66,14 +66,15 @@
     "storybook": "cross-env NODE_OPTIONS=\"--require=./.storybook/ignore-root-env.cjs\" storybook dev -p 6006",
     "build-storybook": "cross-env NODE_OPTIONS=\"--require=./.storybook/ignore-root-env.cjs\" storybook build"
   },
+  "homepage": "https://folios.utharam.in",
   "repository": {
     "type": "git",
-    "url": "https://github.com/chatboxai/chatbox.git"
+    "url": "https://github.com/Utharam/Folios.git"
   },
   "keywords": [],
   "author": {
-    "name": "bennhuang",
-    "email": "tohuangbin@gmail.com"
+    "name": "Utharam",
+    "url": "https://utharam.in"
   },
   "devDependencies": {
     "@cfworker/json-schema": "4.1.1",
