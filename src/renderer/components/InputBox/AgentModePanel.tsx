@@ -546,8 +546,8 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
     }
     updateSubPanelPosition()
 
-    // Either box can settle after mount â€” the sub-panel with async skills or memory
-    // counts, the `w-max` main panel with a knowledge-base subtitle â€” and the window
+    // Either box can settle after mount — the sub-panel with async skills or memory
+    // counts, the `w-max` main panel with a knowledge-base subtitle — and the window
     // can be resized while the menu is open. Re-place it in all of those cases.
     const panel = panelRef.current
     const subPanel = subPanelRef.current
@@ -570,8 +570,8 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
   // runs for a newly opened page we fall back to the anchor-based placement.
   const resolvedSubPanelPosition = subPanelPosition?.page === page ? subPanelPosition : null
 
-  // Manual cross-mode switching (chat â†” work) is only offered before the
-  // conversation starts â€” mirroring the work-side `entry.locked` in the other
+  // Manual cross-mode switching (chat ↔ work) is only offered before the
+  // conversation starts — mirroring the work-side `entry.locked` in the other
   // direction. Same-mode toggles are unaffected; the store enforces the same
   // rule in setSessionAgentMode.
   const conversationStarted = (headerRead?.summary.userMessageCount ?? 0) > 0
@@ -588,7 +588,7 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
       ? t('Work Mode is currently only available on the desktop app.')
       : isModelDisabled
         ? t('This model does not support Agent Mode')
-        : t('Locked after the chat starts to keep tools and context consistent â€” start a new chat to change')
+        : t('Locked after the chat starts to keep tools and context consistent — start a new chat to change')
     return (
       <Tooltip label={tooltipLabel} disabled={!isDisabled && !isPlatformUnsupported} withArrow zIndex={3000}>
         <span className="flex min-w-0 flex-1">
