@@ -130,14 +130,11 @@ async function testParserSlot(deps: ModelRigTestDeps): Promise<SlotTestResult> {
 
 async function testSearchSlot(deps: ModelRigTestDeps): Promise<SlotTestResult> {
   const provider = searchProvider(deps.settings)
-  if (provider === 'tavily' && !deps.settings.extension?.webSearch?.tavilyApiKey) {
+  if (provider === 'tavily' && !deps.settings.extension?.webSearch?.tavilyApiKey?.trim()) {
     return fail('Tavily API key is missing', 'Add a Tavily API key in Web Search settings.')
   }
-  if (provider === 'bocha' && !deps.settings.extension?.webSearch?.bochaApiKey) {
-    return fail('BoCha API key is missing', 'Add a BoCha API key in Web Search settings.')
-  }
-  if (provider === 'querit' && !deps.settings.extension?.webSearch?.queritApiKey) {
-    return fail('Querit API key is missing', 'Add a Querit API key in Web Search settings.')
+  if (provider === 'serper' && !deps.settings.extension?.webSearch?.serperApiKey?.trim()) {
+    return fail('Serper API key is missing', 'Add a Serper API key in Web Search settings.')
   }
   if (provider === 'searxng' && !deps.settings.extension?.webSearch?.searxngBaseUrl?.trim()) {
     return fail('SearXNG URL is missing', 'Add a SearXNG instance URL in Web Search settings.')

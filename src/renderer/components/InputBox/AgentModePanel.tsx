@@ -220,8 +220,7 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
   const webSearchProvider = useSettingsStore((s) => s.extension.webSearch.provider)
   const setSettings = useSettingsStore((s) => s.setSettings)
   const tavilyApiKey = useSettingsStore((s) => s.extension.webSearch.tavilyApiKey)
-  const bochaApiKey = useSettingsStore((s) => s.extension.webSearch.bochaApiKey)
-  const queritApiKey = useSettingsStore((s) => s.extension.webSearch.queritApiKey)
+  const serperApiKey = useSettingsStore((s) => s.extension.webSearch.serperApiKey)
   const searxngBaseUrl = useSettingsStore((s) => s.extension.webSearch.searxngBaseUrl)
   const webSearchProviderLabel =
     WEB_SEARCH_PROVIDERS.find((p) => p.value === webSearchProvider)?.label ?? webSearchProvider
@@ -229,8 +228,7 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
     ? getWebSearchConfigurationIssue({
         provider: webSearchProvider,
         tavilyApiKey,
-        bochaApiKey,
-        queritApiKey,
+        serperApiKey,
         searxngBaseUrl,
       })
     : null
@@ -252,13 +250,12 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
         getWebSearchConfigurationIssue({
           provider,
           tavilyApiKey,
-          bochaApiKey,
-          queritApiKey,
+          serperApiKey,
           searxngBaseUrl,
         }) === null
       )
     },
-    [bochaApiKey, queritApiKey, searxngBaseUrl, tavilyApiKey]
+    [searxngBaseUrl, serperApiKey, tavilyApiKey]
   )
 
   // MCP state
@@ -549,8 +546,8 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
     }
     updateSubPanelPosition()
 
-    // Either box can settle after mount — the sub-panel with async skills or memory
-    // counts, the `w-max` main panel with a knowledge-base subtitle — and the window
+    // Either box can settle after mount â€” the sub-panel with async skills or memory
+    // counts, the `w-max` main panel with a knowledge-base subtitle â€” and the window
     // can be resized while the menu is open. Re-place it in all of those cases.
     const panel = panelRef.current
     const subPanel = subPanelRef.current
@@ -573,8 +570,8 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
   // runs for a newly opened page we fall back to the anchor-based placement.
   const resolvedSubPanelPosition = subPanelPosition?.page === page ? subPanelPosition : null
 
-  // Manual cross-mode switching (chat ↔ work) is only offered before the
-  // conversation starts — mirroring the work-side `entry.locked` in the other
+  // Manual cross-mode switching (chat â†” work) is only offered before the
+  // conversation starts â€” mirroring the work-side `entry.locked` in the other
   // direction. Same-mode toggles are unaffected; the store enforces the same
   // rule in setSessionAgentMode.
   const conversationStarted = (headerRead?.summary.userMessageCount ?? 0) > 0
@@ -591,7 +588,7 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
       ? t('Work Mode is currently only available on the desktop app.')
       : isModelDisabled
         ? t('This model does not support Agent Mode')
-        : t('Locked after the chat starts to keep tools and context consistent — start a new chat to change')
+        : t('Locked after the chat starts to keep tools and context consistent â€” start a new chat to change')
     return (
       <Tooltip label={tooltipLabel} disabled={!isDisabled && !isPlatformUnsupported} withArrow zIndex={3000}>
         <span className="flex min-w-0 flex-1">
@@ -1105,13 +1102,11 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
               }
               label={t('Web Search')}
               subtitle={
-                webSearchConfigurationIssue === 'chatbox-ai-sign-in'
-                  ? (t('Sign in required') ?? undefined)
-                  : webSearchConfigurationIssue
-                    ? (t('Setup required') ?? undefined)
-                    : webBrowsingMode
-                      ? webSearchProviderLabel
-                      : undefined
+                webSearchConfigurationIssue
+                  ? (t('Setup required') ?? undefined)
+                  : webBrowsingMode
+                    ? webSearchProviderLabel
+                    : undefined
               }
               danger={Boolean(webSearchConfigurationIssue)}
               active={page === 'web-search'}
@@ -1164,23 +1159,16 @@ const AgentModePanel = forwardRef<AgentModePanelHandle, AgentModePanelProps>(fun
                 <IconAlertCircle size={14} color="var(--chatbox-tint-error)" className="mt-0.5 shrink-0" />
                 <Stack gap={3} className="min-w-0">
                   <Text size="xs" c="chatbox-secondary" className="leading-snug">
-                    {webSearchConfigurationIssue === 'chatbox-ai-sign-in'
-                      ? t('Chatbox AI Search needs sign-in. Web Search will be skipped while this setting is on.')
-                      : t('The selected Web Search provider needs to be configured before it can run.')}
+                    {t('The selected Web Search provider needs to be configured before it can run.')}
                   </Text>
                   <UnstyledButton
                     className="w-fit text-xs font-semibold text-[var(--chatbox-tint-brand)]"
                     onClick={() => {
                       onClose()
-                      navigateToSettings(
-                        webSearchConfigurationIssue === 'chatbox-ai-sign-in' ? undefined : '/web-search'
-                      )
+                      navigateToSettings('/web-search')
                     }}
                   >
-                    {webSearchConfigurationIssue === 'chatbox-ai-sign-in'
-                      ? t('Sign in to Chatbox AI')
-                      : t('Open Web Search settings')}{' '}
-                    →
+                    {t('Open Web Search settings')}
                   </UnstyledButton>
                 </Stack>
               </Flex>

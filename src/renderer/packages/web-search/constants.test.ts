@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest'
 import { WEB_SEARCH_PROVIDERS } from './constants'
 
 describe('WEB_SEARCH_PROVIDERS', () => {
-  it('contains all expected provider values', () => {
+  it('contains exactly the BYOK provider values', () => {
     const values = WEB_SEARCH_PROVIDERS.map((p) => p.value)
-    expect(values).toEqual(['bing', 'tavily', 'bocha', 'querit', 'searxng'])
+    expect(values).toEqual(['tavily', 'serper', 'searxng'])
   })
 
-  it('does not offer the removed Chatbox built-in provider', () => {
+  it('does not offer removed providers', () => {
     const values = WEB_SEARCH_PROVIDERS.map((p) => p.value)
-    expect(values).not.toContain('build-in')
+    for (const removed of ['build-in', 'bing', 'bocha', 'querit']) {
+      expect(values).not.toContain(removed)
+    }
   })
 
   it('each provider has a non-empty label', () => {

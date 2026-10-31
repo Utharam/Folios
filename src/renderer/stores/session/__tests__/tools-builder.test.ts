@@ -954,7 +954,7 @@ describe('buildToolsForSession', () => {
   })
 
   test('webBrowsing=true does not expose parse_link when configured search provider does not support it', async () => {
-    webSearchProvider.current = 'bing'
+    webSearchProvider.current = 'searxng'
     const model = createMockModel()
 
     const result = await buildToolsForSession(model, {

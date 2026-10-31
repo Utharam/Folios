@@ -345,12 +345,9 @@ const ShortcutSettingSchema = z.preprocess(
 
 const ExtensionSettingsSchema = z.object({
   webSearch: z.object({
-    provider: z.enum(['bing', 'tavily', 'bocha', 'querit', 'searxng']).catch('bing'),
+    provider: z.enum(['tavily', 'serper', 'searxng']).catch('tavily'),
     tavilyApiKey: z.string().optional(),
-    bochaApiKey: z.string().optional(),
-    queritApiKey: z.string().optional(),
-    queritMaxResults: z.number().optional(),
-    queritTimeRange: z.string().nullable().optional(),
+    serperApiKey: z.string().optional(),
     searxngBaseUrl: z.string().optional(),
   }),
   knowledgeBase: z

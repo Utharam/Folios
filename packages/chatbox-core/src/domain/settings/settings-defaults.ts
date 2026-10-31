@@ -77,12 +77,9 @@ export function createDefaultSettings(): Settings {
     },
     extension: {
       webSearch: {
-        provider: 'bing',
+        provider: 'tavily',
         tavilyApiKey: '',
-        bochaApiKey: '',
-        queritApiKey: '',
-        queritMaxResults: 5,
-        queritTimeRange: 'none',
+        serperApiKey: '',
         searxngBaseUrl: '',
       },
       knowledgeBase: {

@@ -7,24 +7,6 @@ vi.mock('@/stores/settingActions', () => ({
 }))
 
 // Mock the search providers to avoid actual network calls
-vi.mock('./bing', () => {
-  return {
-    BingSearch: class {
-      search = vi.fn().mockResolvedValue({
-        items: [{ title: 'Bing Result', snippet: 'test', link: 'https://example.com' }],
-      })
-    },
-  }
-})
-
-vi.mock('./bing-news', () => {
-  return {
-    BingNewsSearch: class {
-      search = vi.fn().mockResolvedValue({ items: [] })
-    },
-  }
-})
-
 vi.mock('./tavily', () => {
   return {
     TavilySearch: class {
@@ -37,10 +19,21 @@ vi.mock('./tavily', () => {
   }
 })
 
-vi.mock('./searxng', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('./searxng')>()
+vi.mock('./serper', () => {
   return {
-    ...actual,
+    SerperSearch: class {
+      constructor(private readonly apiKey: string) {}
+      search = vi.fn().mockImplementation(async () => {
+        if (this.apiKey === 'failing-key') throw new Error('Serper unavailable')
+        return { items: [{ title: 'Serper Result', snippet: 'test', link: 'https://example.com' }] }
+      })
+    },
+  }
+})
+
+vi.mock('./searxng', () => {
+  return {
+    normalizeSearxngBaseUrl: (baseUrl: string) => baseUrl.trim().replace(/\/+$/, ''),
     SearxngSearch: class {
       constructor(private readonly baseUrl: string) {}
       search = vi.fn().mockImplementation(async () => ({
@@ -60,17 +53,34 @@ describe('webSearchExecutor', () => {
     vi.clearAllMocks()
   })
 
-  it('returns different results for different providers with same query', async () => {
-    // First call with bing
+  it.each([
+    {
+      provider: 'tavily',
+      settings: { provider: 'tavily', tavilyApiKey: 'test-key' },
+      expectedTitle: 'Tavily Result',
+    },
+    {
+      provider: 'serper',
+      settings: { provider: 'serper', serperApiKey: 'test-key' },
+      expectedTitle: 'Serper Result',
+    },
+    {
+      provider: 'searxng',
+      settings: { provider: 'searxng', searxngBaseUrl: 'https://searx.example.com' },
+      expectedTitle: 'SearXNG Result https://searx.example.com',
+    },
+  ])('constructs the $provider adapter', async ({ provider, settings, expectedTitle }) => {
     mockGetExtensionSettings.mockReturnValue({
-      webSearch: { provider: 'bing', tavilyApiKey: '' },
+      webSearch: settings,
     } as ReturnType<typeof getExtensionSettings>)
 
-    const bingResult = await webSearchExecutor({ query: 'test query' }, {})
-    expect(bingResult.searchResults).toHaveLength(1)
-    expect(bingResult.searchResults[0].title).toBe('Bing Result')
+    const result = await webSearchExecutor({ query: `adapter ${provider}` }, {})
 
-    // Same query but different provider should NOT return cached bing results
+    expect(result.searchResults).toHaveLength(1)
+    expect(result.searchResults[0].title).toBe(expectedTitle)
+  })
+
+  it('returns different results for different providers with same query', async () => {
     mockGetExtensionSettings.mockReturnValue({
       webSearch: { provider: 'tavily', tavilyApiKey: 'test-key' },
     } as ReturnType<typeof getExtensionSettings>)
@@ -78,11 +88,20 @@ describe('webSearchExecutor', () => {
     const tavilyResult = await webSearchExecutor({ query: 'test query' }, {})
     expect(tavilyResult.searchResults).toHaveLength(1)
     expect(tavilyResult.searchResults[0].title).toBe('Tavily Result')
+
+    // Same query but different provider should NOT return cached Tavily results
+    mockGetExtensionSettings.mockReturnValue({
+      webSearch: { provider: 'serper', serperApiKey: 'test-key' },
+    } as ReturnType<typeof getExtensionSettings>)
+
+    const serperResult = await webSearchExecutor({ query: 'test query' }, {})
+    expect(serperResult.searchResults).toHaveLength(1)
+    expect(serperResult.searchResults[0].title).toBe('Serper Result')
   })
 
   it('returns cached results for same provider and query', async () => {
     mockGetExtensionSettings.mockReturnValue({
-      webSearch: { provider: 'bing', tavilyApiKey: '' },
+      webSearch: { provider: 'tavily', tavilyApiKey: 'test-key' },
     } as ReturnType<typeof getExtensionSettings>)
 
     const result1 = await webSearchExecutor({ query: 'cached query' }, {})
@@ -134,6 +153,28 @@ describe('webSearchExecutor', () => {
     expect(second.searchResults).toEqual(first.searchResults)
   })
 
+  it('requires a Tavily API key', async () => {
+    mockGetExtensionSettings.mockReturnValue({
+      webSearch: { provider: 'tavily' },
+    } as ReturnType<typeof getExtensionSettings>)
+
+    await expect(webSearchExecutor({ query: 'missing tavily key' }, {})).rejects.toMatchObject({
+      code: 20025,
+      detail: { name: 'tavily_api_key_required' },
+    })
+  })
+
+  it('requires a Serper API key', async () => {
+    mockGetExtensionSettings.mockReturnValue({
+      webSearch: { provider: 'serper' },
+    } as ReturnType<typeof getExtensionSettings>)
+
+    await expect(webSearchExecutor({ query: 'missing serper key' }, {})).rejects.toMatchObject({
+      code: 20048,
+      detail: { name: 'serper_api_key_required' },
+    })
+  })
+
   it('rejects a whitespace-only SearXNG instance URL', async () => {
     mockGetExtensionSettings.mockReturnValue({
       webSearch: { provider: 'searxng', searxngBaseUrl: '   ' },
@@ -150,16 +191,6 @@ describe('webSearchExecutor', () => {
     } as ReturnType<typeof getExtensionSettings>)
 
     await expect(webSearchExecutor({ query: 'provider failure' }, {})).rejects.toThrow('Tavily unavailable')
-  })
-
-  it('rejects the removed Chatbox "build-in" search provider', async () => {
-    mockGetExtensionSettings.mockReturnValue({
-      webSearch: { provider: 'build-in' },
-    } as unknown as ReturnType<typeof getExtensionSettings>)
-
-    await expect(webSearchExecutor({ query: 'legacy provider' }, {})).rejects.toThrow(
-      'Unsupported search provider: build-in'
-    )
   })
 })
 

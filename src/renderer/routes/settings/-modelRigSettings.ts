@@ -27,7 +27,7 @@ export const FUTURE_SLOT_IDS: ReadonlySet<ModelRigSlotId> = new Set(['asr', 'tts
 export const MODEL_SLOTS = ['llm', 'fast', 'ocr', 'embedding', 'rerank'] as const
 export type ModelSlotId = (typeof MODEL_SLOTS)[number]
 
-export const SEARCH_CUSTOM_FALLBACK: WebSearchProviderValue = 'bing'
+export const SEARCH_CUSTOM_FALLBACK: WebSearchProviderValue = 'tavily'
 export const PARSER_CUSTOM_FALLBACK: DocumentParserType = 'local'
 
 export function isChatboxProvider(provider?: string) {

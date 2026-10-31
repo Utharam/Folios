@@ -18,7 +18,8 @@ function settings(overrides: Partial<Settings> = {}): Settings {
   return {
     extension: {
       webSearch: {
-        provider: 'bing',
+        provider: 'tavily',
+        tavilyApiKey: 'test-key',
       },
     },
     ...overrides,
@@ -85,13 +86,13 @@ describe('model rig slot settings', () => {
     expect(
       isSlotPresetOn(
         'parser',
-        settings({ extension: { webSearch: { provider: 'bing' }, documentParser: { type: 'chatbox-ai' } } })
+        settings({ extension: { webSearch: { provider: 'tavily' }, documentParser: { type: 'chatbox-ai' } } })
       )
     ).toBe(false)
     expect(
       isSlotPresetOn(
         'parser',
-        settings({ extension: { webSearch: { provider: 'bing' }, documentParser: { type: 'local' } } })
+        settings({ extension: { webSearch: { provider: 'tavily' }, documentParser: { type: 'local' } } })
       )
     ).toBe(false)
     expect(isSlotPresetOn('search', settings())).toBe(false)
@@ -127,8 +128,8 @@ describe('model rig slot settings', () => {
       defaultRerankModel: undefined,
     })
     // The licensed Chatbox "build-in" search provider no longer exists; presets
-    // reset the search provider to the keyless app default instead.
-    expect(applyAllPresetsExtension(current).webSearch.provider).toBe('bing')
+    // reset the search provider to the BYOK Tavily default instead.
+    expect(applyAllPresetsExtension(current).webSearch.provider).toBe('tavily')
     expect(applyAllPresetsExtension(current).documentParser?.type).toBe('local')
     expect(applyAllPresetsExtension(current).webSearch.tavilyApiKey).toBe('secret')
   })
@@ -138,9 +139,9 @@ describe('model rig slot settings', () => {
     expect(isSlotPresetOn('tts', settings())).toBe(false)
   })
 
-  test('custom fallbacks for parser and search do not require extra keys', () => {
+  test('custom fallbacks use the local parser and BYOK search defaults', () => {
     expect(PARSER_CUSTOM_FALLBACK).toBe('local')
-    expect(SEARCH_CUSTOM_FALLBACK).toBe('bing')
+    expect(SEARCH_CUSTOM_FALLBACK).toBe('tavily')
   })
 })
 
@@ -205,7 +206,7 @@ describe('model rig slot tests', () => {
 
   test('web search slot tests the configured provider without a license', async () => {
     const result = await runSlotTest('search', {
-      settings: settings({ extension: { webSearch: { provider: 'bing' } } }),
+      settings: settings({ extension: { webSearch: { provider: 'tavily', tavilyApiKey: 'test-key' } } }),
       configuredProviderIds: new Set(['openai']),
       hasLicense: false,
       isDesktopLike: true,
@@ -216,10 +217,26 @@ describe('model rig slot tests', () => {
     expect(result).toEqual({ status: 'ok', latencyMs: 0 })
   })
 
+  test('web search slot reports a missing Serper key', async () => {
+    const result = await runSlotTest('search', {
+      settings: settings({ extension: { webSearch: { provider: 'serper' } } }),
+      configuredProviderIds: new Set(),
+      hasLicense: false,
+      isDesktopLike: true,
+      pingChat: async () => undefined,
+      testMineru: async () => true,
+      searchWeb: async () => {
+        throw new Error('search should not run without a key')
+      },
+    })
+    expect(result.status).toBe('fail')
+    expect(result.error).toMatch(/Serper API key/i)
+  })
+
   test('local document parser passes without a network call', async () => {
     const result = await runSlotTest('parser', {
       settings: settings({
-        extension: { webSearch: { provider: 'bing' }, documentParser: { type: 'local' } },
+        extension: { webSearch: { provider: 'tavily' }, documentParser: { type: 'local' } },
       }),
       configuredProviderIds: new Set(),
       hasLicense: false,

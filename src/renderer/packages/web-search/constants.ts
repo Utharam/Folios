@@ -1,8 +1,6 @@
 export const WEB_SEARCH_PROVIDERS = [
-  { value: 'bing', label: 'Bing Search' },
   { value: 'tavily', label: 'Tavily' },
-  { value: 'bocha', label: 'BoCha' },
-  { value: 'querit', label: 'Querit' },
+  { value: 'serper', label: 'Serper' },
   { value: 'searxng', label: 'SearXNG' },
 ] as const
 

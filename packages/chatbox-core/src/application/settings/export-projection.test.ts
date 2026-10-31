@@ -31,11 +31,10 @@ function credentialSettings(): Settings {
     ],
     extension: {
       webSearch: {
-        provider: 'tavily',
+        provider: 'searxng',
         tavilyApiKey: 'tavily-key',
-        bochaApiKey: 'bocha-key',
-        queritApiKey: 'querit-key',
-        queritMaxResults: 5,
+        serperApiKey: 'serper-key',
+        searxngBaseUrl: 'https://searx.example.com',
       },
       documentParser: { type: 'mineru', mineru: { apiToken: 'extension-mineru-token' } },
     },
@@ -81,7 +80,7 @@ describe('projectSettingsForExport', () => {
       },
     ])
     expect(cleaned.extension).toEqual({
-      webSearch: { provider: 'tavily', queritMaxResults: 5 },
+      webSearch: { provider: 'searxng', searxngBaseUrl: 'https://searx.example.com' },
       documentParser: { type: 'mineru' },
     })
     expect(cleaned.mcp).toEqual({
@@ -114,7 +113,12 @@ describe('projectSettingsForExport', () => {
       providers: { provider: { apiKey: 'api-key', oauth: { accessToken: 'access-token' } } },
       customProviders: [{ defaultSettings: { apiKey: 'default-api-key' } }],
       extension: {
-        webSearch: { tavilyApiKey: 'tavily-key' },
+        webSearch: {
+          provider: 'searxng',
+          tavilyApiKey: 'tavily-key',
+          serperApiKey: 'serper-key',
+          searxngBaseUrl: 'https://searx.example.com',
+        },
         documentParser: { mineru: { apiToken: 'extension-mineru-token' } },
       },
       mcp: {

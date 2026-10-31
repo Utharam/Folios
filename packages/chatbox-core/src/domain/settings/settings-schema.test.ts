@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { sanitizeSessionSettings } from './selectable-provider'
 import { createDefaultSettings } from './settings-defaults'
-import { DocumentParserConfigSchema, ProviderSettingsSchema, SessionSettingsSchema, SettingsSchema } from './settings-schema'
+import {
+  DocumentParserConfigSchema,
+  ProviderSettingsSchema,
+  SessionSettingsSchema,
+  SettingsSchema,
+} from './settings-schema'
 
 describe('provider model groups', () => {
   it('accepts saved settings without groups and retains groups when present', () => {
@@ -20,6 +25,53 @@ describe('provider model groups', () => {
     })
 
     expect(parsed).toEqual({ models: [{ modelId: 'model' }], modelGroups: undefined, excludedModels: ['hidden'] })
+  })
+})
+
+describe('web search provider schema', () => {
+  function parseWebSearch(webSearch: Record<string, unknown>) {
+    const defaults = createDefaultSettings()
+    return SettingsSchema.parse({
+      ...defaults,
+      extension: { ...defaults.extension, webSearch },
+    }).extension.webSearch
+  }
+
+  it('defaults to the BYOK Tavily provider', () => {
+    expect(createDefaultSettings().extension.webSearch).toEqual({
+      provider: 'tavily',
+      tavilyApiKey: '',
+      serperApiKey: '',
+      searxngBaseUrl: '',
+    })
+  })
+
+  it.each(['tavily', 'serper', 'searxng'] as const)('accepts the supported %s provider', (provider) => {
+    expect(parseWebSearch({ provider }).provider).toBe(provider)
+  })
+
+  it.each(['build-in', 'bing', 'bocha', 'querit', 'unknown'])(
+    'falls back to Tavily for the removed %s provider',
+    (provider) => {
+      expect(parseWebSearch({ provider }).provider).toBe('tavily')
+    }
+  )
+
+  it('keeps the Serper key and drops the removed provider fields', () => {
+    const parsed = parseWebSearch({
+      provider: 'serper',
+      serperApiKey: 'serper-key',
+      bochaApiKey: 'bocha-key',
+      queritApiKey: 'querit-key',
+      queritMaxResults: 5,
+      queritTimeRange: 'd1',
+    })
+
+    expect(parsed).toMatchObject({ provider: 'serper', serperApiKey: 'serper-key' })
+    expect(parsed).not.toHaveProperty('bochaApiKey')
+    expect(parsed).not.toHaveProperty('queritApiKey')
+    expect(parsed).not.toHaveProperty('queritMaxResults')
+    expect(parsed).not.toHaveProperty('queritTimeRange')
   })
 })
 

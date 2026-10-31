@@ -1,4 +1,4 @@
-import { Flex, Select, Text } from '@mantine/core'
+import { Flex, Text } from '@mantine/core'
 import type { Settings } from '@shared/types'
 import { IconCheck, IconX } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
@@ -8,9 +8,7 @@ import { AdaptiveSelect } from '@/components/AdaptiveSelect'
 import { CheckedFieldRow } from '@/components/settings/CheckedFieldRow'
 import { SettingRow, SettingsPage, SettingsSection } from '@/components/settings/SettingsLayout'
 import { PROVIDERS_WITH_PARSE_LINK } from '@/packages/web-search'
-import { BochaSearch } from '@/packages/web-search/bocha'
 import { WEB_SEARCH_PROVIDERS, type WebSearchProviderValue } from '@/packages/web-search/constants'
-import { QUERIT_SEARCH_URL } from '@/packages/web-search/querit'
 import { SearxngSearch } from '@/packages/web-search/searxng'
 import { useSettingsStore } from '@/stores/settingsStore'
 
@@ -20,8 +18,6 @@ export const Route = createFileRoute('/settings/web-search')({
 
 type WebSearchSettings = Settings['extension']['webSearch']
 
-const QUERIT_MAX_RESULTS = Array.from({ length: 10 }, (_, index) => String(index + 1))
-
 async function checkTavily(apiKey: string) {
   await ofetch('https://api.tavily.com/search', {
     method: 'POST',
@@ -30,11 +26,11 @@ async function checkTavily(apiKey: string) {
   })
 }
 
-async function checkQuerit(apiKey: string) {
-  await ofetch(QUERIT_SEARCH_URL, {
+async function checkSerper(apiKey: string) {
+  await ofetch('https://google.serper.dev/search', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-    body: { query: 'Chatbox' },
+    headers: { 'Content-Type': 'application/json', 'X-API-KEY': apiKey },
+    body: { q: 'Chatbox' },
   })
 }
 
@@ -75,18 +71,12 @@ export function RouteComponent() {
   const updateWebSearch = (patch: Partial<WebSearchSettings>) =>
     setSettings({ extension: { ...extension, webSearch: { ...webSearch, ...patch } } })
 
-  const providerNote =
-    provider === 'bing'
-      ? t('Bing Search is provided for free use, but it may have limitations and is subject to change by Microsoft.')
-      : undefined
-
   return (
     <SettingsPage title={t('Web Search')} description={t('The search service used when a model searches the web.')}>
       <SettingsSection title={t('Search Provider')}>
         <SettingRow
           id="search-provider"
           label={t('Search Provider')}
-          description={providerNote}
           status={<ProvidedTools provider={provider} />}
           controlLayout="block"
           control={(fieldId) => (
@@ -128,79 +118,20 @@ export function RouteComponent() {
             getKeyUrl="https://app.tavily.com?utm_source=chatbox"
           />
         )}
-        {provider === 'bocha' && (
+        {provider === 'serper' && (
           <CheckedFieldRow
-            key="bocha"
-            id="bocha-api-key"
-            label={t('BoCha API Key')}
+            key="serper"
+            id="serper-api-key"
+            label={t('Serper API Key')}
             secret
-            value={webSearch.bochaApiKey}
-            onChange={(bochaApiKey) => updateWebSearch({ bochaApiKey })}
-            check={async (apiKey) => {
-              await new BochaSearch(apiKey).search('Chatbox')
-            }}
+            value={webSearch.serperApiKey}
+            onChange={(serperApiKey) => updateWebSearch({ serperApiKey })}
+            check={checkSerper}
             failureMessage={t('API key invalid!')}
-            getKeyUrl="https://open.bochaai.com"
-          />
-        )}
-        {provider === 'querit' && (
-          <CheckedFieldRow
-            key="querit"
-            id="querit-api-key"
-            label={t('Querit API Key')}
-            secret
-            value={webSearch.queritApiKey}
-            onChange={(queritApiKey) => updateWebSearch({ queritApiKey })}
-            placeholder={t('Enter your Querit API Key') ?? undefined}
-            check={checkQuerit}
-            failureMessage={t('API key invalid!')}
-            getKeyUrl="https://www.querit.ai"
+            getKeyUrl="https://serper.dev"
           />
         )}
       </SettingsSection>
-
-      {provider === 'querit' && (
-        <SettingsSection title={t('Querit Search Options')}>
-          <SettingRow
-            id="querit-max-results"
-            label={t('Max Results')}
-            description={t('Maximum number of results to return.')}
-            control={(fieldId) => (
-              <Select
-                id={fieldId}
-                w={120}
-                comboboxProps={{ withinPortal: true, withArrow: true }}
-                aria-label={t('Max Results') ?? undefined}
-                data={QUERIT_MAX_RESULTS}
-                value={String(webSearch.queritMaxResults || 5)}
-                onChange={(value) => value && updateWebSearch({ queritMaxResults: Number.parseInt(value, 10) })}
-              />
-            )}
-          />
-          <SettingRow
-            id="querit-time-range"
-            label={t('Time Range')}
-            description={t('Time range of the search. For example, the last month.')}
-            control={(fieldId) => (
-              <Select
-                id={fieldId}
-                w={120}
-                comboboxProps={{ withinPortal: true, withArrow: true }}
-                aria-label={t('Time Range') ?? undefined}
-                data={[
-                  { value: 'none', label: 'None' },
-                  { value: 'd1', label: 'Day' },
-                  { value: 'w1', label: 'Week' },
-                  { value: 'm1', label: 'Month' },
-                  { value: 'y1', label: 'Year' },
-                ]}
-                value={webSearch.queritTimeRange || 'none'}
-                onChange={(value) => value && updateWebSearch({ queritTimeRange: value })}
-              />
-            )}
-          />
-        </SettingsSection>
-      )}
     </SettingsPage>
   )
 }

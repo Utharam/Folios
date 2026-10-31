@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PROVIDERS_WITH_PARSE_LINK } from '@/packages/web-search'
-import { BingSearch } from '@/packages/web-search/bing'
-import { BingNewsSearch } from '@/packages/web-search/bing-news'
-import { BochaSearch } from '@/packages/web-search/bocha'
-import { QueritSearch } from '@/packages/web-search/querit'
 import { SearxngSearch } from '@/packages/web-search/searxng'
+import { SerperSearch } from '@/packages/web-search/serper'
 import { TavilySearch } from '@/packages/web-search/tavily'
 
 /**
@@ -26,11 +23,8 @@ describe('parse_link capability consistency', () => {
   // Map of provider id (matching the union type used in extension settings)
   // to a freshly constructed instance with stub credentials.
   const providers: { id: string; instance: { supportsParseLink: boolean } }[] = [
-    { id: 'bing', instance: new BingSearch() },
-    { id: 'bing-news', instance: new BingNewsSearch() },
     { id: 'tavily', instance: new TavilySearch('stub-api-key') },
-    { id: 'bocha', instance: new BochaSearch('stub-api-key') },
-    { id: 'querit', instance: new QueritSearch('stub-api-key') },
+    { id: 'serper', instance: new SerperSearch('stub-api-key') },
     { id: 'searxng', instance: new SearxngSearch('https://searx.example.com') },
   ]
 
