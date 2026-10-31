@@ -1,12 +1,11 @@
-import { Button, Flex, Paper, Stack, Text } from '@mantine/core'
-import { IconDeviceDesktop, IconDeviceMobile, IconDownload, IconX } from '@tabler/icons-react'
+import { Button, Flex, Text } from '@mantine/core'
+import { IconDeviceMobile, IconX } from '@tabler/icons-react'
 import { useLocation } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 import { ICON_SIZE, ICON_STROKE_WIDTH, IconButton } from '@/components/common/IconButton'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
-import { buildChatboxUrl } from '@/packages/remote'
 import platform from '@/platform'
-import { useLanguage, useSettingsStore } from '@/stores/settingsStore'
+import { useSettingsStore } from '@/stores/settingsStore'
 
 const IOS_APP_STORE_URL = 'https://apps.apple.com/app/chatbox-ai/id6471368056'
 const ANDROID_APK_URL = 'https://chatboxai.app/zh/install?download=android_apk'
@@ -24,62 +23,6 @@ export function useWebAppDownloadPromptVisible() {
 function useDismissWebAppDownloadPrompt() {
   const setSettings = useSettingsStore((state) => state.setSettings)
   return () => setSettings({ chatboxAIDesktopPromptDismissed: true })
-}
-
-/** Desktop-width web: card at the bottom of the sidebar. */
-export function SidebarDesktopDownloadCard() {
-  const { t } = useTranslation()
-  const language = useLanguage()
-  const dismiss = useDismissWebAppDownloadPrompt()
-
-  return (
-    <Paper withBorder p="sm" className="bg-chatbox-background-primary">
-      <Stack gap={6}>
-        <Flex justify="space-between" gap="xs" align="flex-start">
-          <Flex gap={6} align="flex-start" flex={1} miw={0}>
-            <ScalableIcon
-              icon={IconDeviceDesktop}
-              size={ICON_SIZE.inline}
-              strokeWidth={ICON_STROKE_WIDTH}
-              className="text-chatbox-brand shrink-0 mt-[2px]"
-            />
-            <Text size="sm" fw={600} lh={1.3}>
-              {t('More advanced features are available in Chatbox Desktop.')}
-            </Text>
-          </Flex>
-          <IconButton
-            icon={IconX}
-            iconSize={14}
-            size="sm"
-            mt={-6}
-            mr={-6}
-            color="chatbox-tertiary"
-            aria-label={t('Close')}
-            onClick={dismiss}
-          />
-        </Flex>
-        <Text size="xs" c="chatbox-secondary">
-          {t(
-            'Your chat history on web version can only be stored in the browser cache (unreliable - it may be cleaned by browser).'
-          )}
-        </Text>
-        <Button
-          size="compact-sm"
-          fullWidth
-          leftSection={<ScalableIcon icon={IconDownload} size={14} />}
-          onClick={() =>
-            platform.openLink(
-              buildChatboxUrl(
-                `/redirect_app/homepage/${language}?utm_source=web&utm_content=sidebar_desktop_prompt#download`
-              )
-            )
-          }
-        >
-          {t('Download Desktop App')}
-        </Button>
-      </Stack>
-    </Paper>
-  )
 }
 
 /** Small-screen web: a dismissible strip under the page header that never covers the composer. */

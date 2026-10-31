@@ -11,6 +11,7 @@ import { syncSessionAutoTitleOnOpen } from '@/stores/session/naming'
 import { uiStore } from '@/stores/uiStore'
 import { ICON_SIZE, ICON_STROKE_WIDTH, IconButton } from '../common/IconButton'
 import { ScalableIcon } from '../common/ScalableIcon'
+import FoliosMenu from '../folios/FoliosMenu'
 import RoomRulePill from '../folios/RoomRulePill'
 import { PageHeader } from './Page'
 import Toolbar, { SessionMenu } from './Toolbar'
@@ -63,13 +64,16 @@ export default function Header(props: { session: SessionHeader; roomId?: string 
           </Flex>
         }
         right={
-          <IconButton
-            icon={IconPlus}
-            size="lg"
-            iconSize={ICON_SIZE.touch}
-            aria-label={t('New Chat')}
-            onClick={() => navigate({ to: '/' })}
-          />
+          <Flex align="center" gap={4} className="controls">
+            <FoliosMenu />
+            <IconButton
+              icon={IconPlus}
+              size="lg"
+              iconSize={ICON_SIZE.touch}
+              aria-label={t('New Chat')}
+              onClick={() => navigate({ to: '/' })}
+            />
+          </Flex>
         }
       />
     )
@@ -99,7 +103,12 @@ export default function Header(props: { session: SessionHeader; roomId?: string 
           </Tooltip>
         </Flex>
       }
-      right={<Toolbar session={currentSession} />}
+      right={
+        <Flex align="center" gap="xs">
+          <Toolbar session={currentSession} />
+          <FoliosMenu />
+        </Flex>
+      }
     />
   )
 }

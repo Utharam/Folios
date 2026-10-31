@@ -1,12 +1,8 @@
 import { Box, Flex, Text } from '@mantine/core'
-import { IconMenu2 } from '@tabler/icons-react'
 import type { FC, ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
 import { useIsSmallScreen } from '@/hooks/useScreenChange'
-import { useUIStore } from '@/stores/uiStore'
 import Divider from '../common/Divider'
-import { ICON_SIZE, IconButton } from '../common/IconButton'
 import { TitleBarContent } from './AppTitleBar'
 import { MobileWebDownloadBanner } from './DesktopDownloadReminder'
 import WindowControls from './WindowControls'
@@ -19,12 +15,9 @@ export type PageHeaderProps = {
 
 /**
  * Page title row. Wide layouts render it into the app title bar; small screens get a header row
- * with the sidebar menu button and a centered title.
+ * with the page's back action and a centered title.
  */
 export const PageHeader: FC<PageHeaderProps> = ({ title, left, right }) => {
-  const { t } = useTranslation()
-  const showSidebar = useUIStore((s) => s.showSidebar)
-  const setShowSidebar = useUIStore((s) => s.setShowSidebar)
   const isSmallScreen = useIsSmallScreen()
   const { needRoomForMacWindowControls } = useNeedRoomForWinControls()
 
@@ -58,17 +51,7 @@ export const PageHeader: FC<PageHeaderProps> = ({ title, left, right }) => {
     <>
       <Flex h={48} align="center" px={4} className="title-bar flex-none bg-chatbox-background-primary">
         <Flex align="center" miw={44} className={needRoomForMacWindowControls ? 'pl-20' : ''}>
-          {left || (
-            <IconButton
-              className="controls"
-              icon={IconMenu2}
-              size="lg"
-              iconSize={ICON_SIZE.touch}
-              color="chatbox-secondary"
-              aria-label={t('Expand')}
-              onClick={() => setShowSidebar(!showSidebar)}
-            />
-          )}
+          {left}
         </Flex>
         <Flex align="center" justify="center" gap="xxs" flex={1} miw={0} px="sm">
           {typeof title === 'string' ? (

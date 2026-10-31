@@ -26,7 +26,7 @@ import {
   Title,
   useMantineColorScheme,
 } from '@mantine/core'
-import { Box, Grid } from '@mui/material'
+import { Box } from '@mui/material'
 import CssBaseline from '@mui/material/CssBaseline'
 import { ThemeProvider } from '@mui/material/styles'
 import { shouldNavigateToStartPage, shouldSkipOnboardingGuide, splitLaunchPath } from '@shared/dev-launch'
@@ -46,7 +46,7 @@ import useAppTheme from '@/hooks/useAppTheme'
 import { useSystemLanguageWhenInit } from '@/hooks/useDefaultSystemLanguage'
 import { useI18nEffect } from '@/hooks/useI18nEffect'
 import useNeedRoomForWinControls from '@/hooks/useNeedRoomForWinControls'
-import useScreenChange, { useSidebarWidth } from '@/hooks/useScreenChange'
+import useScreenChange from '@/hooks/useScreenChange'
 import useShortcut from '@/hooks/useShortcut'
 import useVersion from '@/hooks/useVersion'
 import '@/modals'
@@ -63,7 +63,6 @@ import PictureDialog from '@/pages/PictureDialog'
 import SearchDialog from '@/pages/SearchDialog'
 import platform from '@/platform'
 import { navigateToDynamicPath, router } from '@/router'
-import Sidebar from '@/Sidebar'
 import { getRendererDevLaunchOptions } from '@/utils/dev-launch'
 
 const useSessionHeader = (sessionId: string | null) => rendererApplication.sessionHooks.useSessionHeader(sessionId)
@@ -79,7 +78,6 @@ import * as premiumActions from '@/stores/premiumActions'
 import * as settingActions from '@/stores/settingActions'
 import { initSettingsStore, settingsStore, useLanguage, useSettingsStore, useTheme } from '@/stores/settingsStore'
 import { add as addToast } from '@/stores/toastActions'
-import { useUIStore } from '@/stores/uiStore'
 import { CHATBOX_BUILD_PLATFORM } from '@/variables'
 import { blobToDataUrl } from './image-creator/-components/constants'
 
@@ -87,8 +85,6 @@ function BackgroundImageOverlay() {
   const location = useLocation()
   const globalBackgroundImageKey = useSettingsStore((s) => s.backgroundImageKey)
   const backgroundImageOpacity = useSettingsStore((s) => s.backgroundImageOpacity)
-  const showSidebar = useUIStore((s) => s.showSidebar)
-  const sidebarWidth = useSidebarWidth()
   const isRootPage = location.pathname === '/'
   const isSessionPage = location.pathname.startsWith('/session/') && location.pathname.length > '/session/'.length
   const sessionId = getSessionIdFromPathname(location.pathname)
@@ -131,14 +127,6 @@ function BackgroundImageOverlay() {
         }}
       />
       <div className="hidden sm:block absolute top-0 left-0 w-full h-40 bg-gradient-to-b from-chatbox-background-primary from-0 to-transparent to-100%" />
-      {showSidebar && (
-        <div
-          className="hidden sm:block absolute top-0 left-0 h-full bg-gradient-to-r from-chatbox-background-primary from-[25%] to-transparent to-100%"
-          style={{
-            width: `${sidebarWidth * 2}px`,
-          }}
-        />
-      )}
 
       <Flex h={54} className="sm:hidden bg-chatbox-background-primary" />
 
@@ -245,8 +233,6 @@ function Root() {
     })()
   }, [location.pathname, location.search, isExceeded])
 
-  const showSidebar = useUIStore((s) => s.showSidebar)
-  const sidebarWidth = useSidebarWidth()
   const titleBarHeight = useAppTitleBarHeight()
 
   const _theme = useTheme()
@@ -325,50 +311,22 @@ function Root() {
       <BackgroundImageOverlay />
       {platform.isDesktopLike && (getOS() === 'Windows' || getOS() === 'Linux') && <ExitFullscreenButton />}
       <AppTitleBar />
-      <Grid container className="min-h-0 flex-1 relative z-[1]">
-        <Sidebar />
+      <Box className="relative z-[1] flex min-h-0 flex-1 flex-col">
+        {/* The rooms shell has no sidebar; the content panel meets the title bar directly. */}
         <Box
-          className="relative h-full w-full box-border"
-          sx={{
-            flexGrow: 1,
-            transition: (theme) =>
-              theme.transitions.create('padding', {
-                easing: showSidebar ? theme.transitions.easing.easeOut : theme.transitions.easing.sharp,
-                duration: showSidebar
-                  ? theme.transitions.duration.enteringScreen
-                  : theme.transitions.duration.leavingScreen,
-              }),
-            ...(showSidebar
-              ? language === 'ar'
-                ? { paddingRight: { sm: `${sidebarWidth}px` } }
-                : { paddingLeft: { sm: `${sidebarWidth}px` } }
-              : {}),
-          }}
+          className={clsx(
+            'h-full min-h-0 flex-1 overflow-hidden box-border border-0 border-solid border-chatbox-border-primary',
+            hasBackgroundImage ? 'bg-transparent' : 'bg-chatbox-background-primary'
+          )}
+          sx={titleBarHeight ? { borderTopWidth: '1px' } : undefined}
         >
-          {/* Wide layouts: the content panel sits flush under the title bar and meets the sidebar with one rounded corner. */}
-          <Box
-            className={clsx(
-              'h-full overflow-hidden box-border border-0 border-solid border-chatbox-border-primary',
-              hasBackgroundImage ? 'bg-transparent' : 'bg-chatbox-background-primary'
-            )}
-            sx={
-              titleBarHeight
-                ? {
-                    borderTopWidth: '1px',
-                    borderInlineStartWidth: showSidebar ? '1px' : 0,
-                    borderStartStartRadius: showSidebar ? '16px' : 0,
-                  }
-                : undefined
-            }
-          >
-            {/* Keyed per route so a crashing page stays contained to that page
-                instead of latching the whole main area until the app restarts. */}
-            <ErrorBoundary key={location.pathname} name="main">
-              <Outlet />
-            </ErrorBoundary>
-          </Box>
+          {/* Keyed per route so a crashing page stays contained to that page
+              instead of latching the whole main area until the app restarts. */}
+          <ErrorBoundary key={location.pathname} name="main">
+            <Outlet />
+          </ErrorBoundary>
         </Box>
-      </Grid>
+      </Box>
       {/* 对话设置 */}
       {/* <AppStoreRatingDialog /> */}
       {/* 代码预览 */}

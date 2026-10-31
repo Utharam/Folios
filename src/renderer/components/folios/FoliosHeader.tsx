@@ -1,9 +1,10 @@
-import { Text } from '@mantine/core'
+import { Flex, Text } from '@mantine/core'
 import { IconArrowLeft } from '@tabler/icons-react'
 import { Link } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PageHeader } from '@/components/layout/Page'
+import FoliosMenu from './FoliosMenu'
 
 export interface FoliosHeaderProps {
   backTo?: string
@@ -12,8 +13,9 @@ export interface FoliosHeaderProps {
 }
 
 /**
- * Quiet Folios header: the product name, the date, and an optional back action.
- * The overflow menu item belongs to a later task and is intentionally absent.
+ * Quiet Folios header: the product name, the date, an optional back action, and
+ * the overflow menu that keeps settings, search, and archived discussions
+ * reachable without the old session sidebar.
  */
 export default function FoliosHeader({ backTo, title, right }: FoliosHeaderProps) {
   const { t, i18n } = useTranslation()
@@ -46,7 +48,12 @@ export default function FoliosHeader({ backTo, title, right }: FoliosHeaderProps
           </Text>
         </div>
       }
-      right={right}
+      right={
+        <Flex align="center" gap="xs">
+          {right}
+          <FoliosMenu />
+        </Flex>
+      }
     />
   )
 }

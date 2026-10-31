@@ -12,7 +12,7 @@ import platform from '@/platform'
 import { settingsStore } from '@/stores/settingsStore'
 import { uiStore } from '@/stores/uiStore'
 import { ScalableIcon } from '../common/ScalableIcon'
-import { MobileWebDownloadBanner, SidebarDesktopDownloadCard } from '../layout/DesktopDownloadReminder'
+import { MobileWebDownloadBanner } from '../layout/DesktopDownloadReminder'
 import ExitFullscreenButton from '../layout/ExitFullscreenButton'
 import { Drawer, Modal } from '../layout/Overlay'
 import Page from '../layout/Page'
@@ -42,7 +42,7 @@ const meta: Meta = {
 export default meta
 
 export const PageStates: StoryObj = {
-  name: 'Page header sidebar title and action states',
+  name: 'Page header title and action states',
   parameters: {
     uiInventoryTargets: ['src/renderer/components/layout/Page'],
   },
@@ -50,7 +50,7 @@ export const PageStates: StoryObj = {
     <Stack gap="lg">
       <SurfaceLabel
         title="Page"
-        description="Actual app page shell with sidebar toggle, title area, right actions, and scrollable content body."
+        description="Actual app page shell with title area, right actions, and scrollable content body."
       />
       <SeedLayoutAtoms platformType="darwin" fullscreen={false} maximized={false} />
       <Paper withBorder radius="md" h={360} style={{ overflow: 'hidden' }}>
@@ -208,7 +208,7 @@ export const ExitFullscreenButtonState: StoryObj = {
 }
 
 export const DesktopDownloadReminderState: StoryObj = {
-  name: 'Desktop download reminder web prompt states',
+  name: 'Desktop download reminder web strip states',
   parameters: {
     uiInventoryTargets: ['src/renderer/components/layout/DesktopDownloadReminder'],
   },
@@ -217,12 +217,9 @@ export const DesktopDownloadReminderState: StoryObj = {
       <Stack gap="lg">
         <SurfaceLabel
           title="DesktopDownloadReminder"
-          description="Web-only app download prompts: the sidebar card at desktop widths and the strip under the header on small screens."
+          description="Web-only app download prompt: the dismissible strip under the page header on small screens."
         />
         <WebPlatformFixture />
-        <Box w={240}>
-          <SidebarDesktopDownloadCard />
-        </Box>
         <Paper withBorder radius="md" w={375} style={{ overflow: 'hidden' }}>
           <MobileWebDownloadBanner />
         </Paper>
@@ -246,7 +243,6 @@ function SeedLayoutAtoms({
     store.set(isFullscreenAtom, fullscreen)
     store.set(windowMaximizedAtom, maximized)
     uiStore.setState({
-      showSidebar: false,
       widthFull: false,
       openSearchDialog: false,
     })
