@@ -101,7 +101,7 @@ test('the panel introduces Liza as a setup assistant, not a research chat', () =
   expect(action(/Explain a setting/)).toBeTruthy()
 })
 
-test('Create a room opens copilot-settings in create mode and persists a memory-enabled room on save', async () => {
+test('Create a room opens copilot-settings in create mode and persists the room on save', async () => {
   const onClose = renderPanel()
 
   fireEvent.click(action(/Create a room/))
@@ -119,7 +119,8 @@ test('Create a room opens copilot-settings in create mode and persists a memory-
   })
 
   expect(mocks.addOrUpdateMyCopilot).toHaveBeenCalledWith(room)
-  expect(mocks.enableCopilotMemory).toHaveBeenCalledWith({ id: room.id, name: room.name })
+  // The modal owns the memory switch and applies it before onSave runs.
+  expect(mocks.enableCopilotMemory).not.toHaveBeenCalled()
   expect(onClose).toHaveBeenCalledTimes(1)
 })
 

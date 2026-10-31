@@ -1,20 +1,20 @@
 import type { CopilotDetail } from '@shared/types'
 import { useCallback } from 'react'
-import { addOrUpdateMyCopilot, enableCopilotMemory } from '@/stores/copilotStore'
+import { addOrUpdateMyCopilot } from '@/stores/copilotStore'
 
 export type CreateFolioRoom = (room: CopilotDetail) => Promise<CopilotDetail>
 
 /**
- * Persist a room record and give it its own memory list.
+ * Persist a room record.
  *
- * Shared by every create-room entry point (Liza, the landing create row) so a
- * saved room always ends up with the same storage and memory behavior. The
+ * Shared by every create-room entry point (Liza, the landing create row). The
+ * settings modal already applies the room's memory switch before `onSave`, so
+ * this hook must not re-enable memory: the modal's choice always wins. The
  * caller owns the modal, navigation and any closing UI.
  */
 export function useCreateFolioRoom(): CreateFolioRoom {
   return useCallback(async (room: CopilotDetail) => {
     await addOrUpdateMyCopilot(room)
-    await enableCopilotMemory({ id: room.id, name: room.name })
     return room
   }, [])
 }
