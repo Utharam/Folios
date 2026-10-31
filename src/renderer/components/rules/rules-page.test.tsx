@@ -63,8 +63,8 @@ vi.mock('@/stores/rulesStore', async () => {
   }
 })
 
+import { RouteComponent } from '@/routes/settings/rules'
 import { rulesAtom } from '@/stores/rulesStore'
-import { RouteComponent } from './rules'
 
 const ruleA: CustomRule = {
   id: 'rule-a',

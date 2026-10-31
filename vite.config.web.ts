@@ -37,6 +37,10 @@ export default defineConfig({
     alias: {
       '@': path.resolve(__dirname, 'src/renderer'),
       '@shared': path.resolve(__dirname, 'src/shared'),
+      // This standalone dev server does not run vite-plugin-pwa, so the real
+      // `virtual:pwa-register/react` module never exists here. Point it at the
+      // no-op stand-in (the production web build still uses the real plugin).
+      'virtual:pwa-register/react': path.resolve(__dirname, 'src/renderer/components/pwa/pwa-register-noop.ts'),
     },
   },
   server: {
