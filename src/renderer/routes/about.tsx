@@ -13,11 +13,20 @@ import {
   Title,
 } from '@mantine/core'
 import { useDisclosure } from '@mantine/hooks'
-import { IconChevronRight, IconFileText, IconHome, IconMessage2, IconPencil, IconRefresh } from '@tabler/icons-react'
-import { createFileRoute } from '@tanstack/react-router'
+import {
+  IconArrowLeft,
+  IconChevronRight,
+  IconFileText,
+  IconHome,
+  IconMessage2,
+  IconPencil,
+  IconRefresh,
+} from '@tabler/icons-react'
+import { createFileRoute, Link } from '@tanstack/react-router'
 import { Fragment, type ReactElement } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ScalableIcon } from '@/components/common/ScalableIcon'
+import FoliosMenu from '@/components/folios/FoliosMenu'
 import BrandGithub from '@/components/icons/BrandGithub'
 import BrandRedNote from '@/components/icons/BrandRedNote'
 import BrandWechat from '@/components/icons/BrandWechat'
@@ -42,7 +51,19 @@ function RouteComponent() {
   const isSmallScreen = useIsSmallScreen()
 
   return (
-    <Page title={t('About')}>
+    <Page
+      title={t('About')}
+      left={
+        <Link
+          to="/"
+          aria-label={t('Back to rooms') ?? undefined}
+          className="flex h-7 w-7 items-center justify-center rounded-full text-chatbox-tint-secondary hover:bg-chatbox-background-secondary-hover hover:text-chatbox-tint-primary"
+        >
+          <IconArrowLeft size={16} stroke={1.8} />
+        </Link>
+      }
+      right={<FoliosMenu />}
+    >
       <Container size="md" p={0}>
         <Stack gap="xxl" px={isSmallScreen ? 'sm' : 'md'} py={isSmallScreen ? 'xl' : 'md'}>
           <Flex gap="xxl" p="md" className="rounded-lg bg-chatbox-background-secondary">

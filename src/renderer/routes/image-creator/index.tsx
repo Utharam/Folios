@@ -1,5 +1,5 @@
-import NiceModal from '@ebay/nice-modal-react'
 import { sanitizeProviderSelection } from '@chatbox/core/domain/settings'
+import NiceModal from '@ebay/nice-modal-react'
 import {
   ActionIcon,
   Box,
@@ -14,15 +14,7 @@ import {
   UnstyledButton,
 } from '@mantine/core'
 import type { ImageGeneration, ImageGenerationModel } from '@shared/types'
-import {
-  IconArrowUp,
-  IconAspectRatio,
-  IconChevronRight,
-  IconHistory,
-  IconPhoto,
-  IconPlus,
-  IconSparkles,
-} from '@tabler/icons-react'
+import { IconArrowUp, IconAspectRatio, IconChevronRight, IconPhoto, IconPlus, IconSparkles } from '@tabler/icons-react'
 import { createFileRoute } from '@tanstack/react-router'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -56,6 +48,7 @@ import { HISTORY_PANEL_WIDTH } from './-components/constants'
 import { EmptyState } from './-components/EmptyState'
 import { GeneratedImagesGallery } from './-components/GeneratedImagesGallery'
 import { HistoryPanel } from './-components/HistoryPanel'
+import { BackToRooms, ImageCreatorHeaderRight } from './-components/ImageCreatorHeader'
 import { ImageGenerationErrorTips } from './-components/ImageGenerationErrorTips'
 import { MobileHistoryDrawer, MobileModelDrawer, MobileRatioDrawer } from './-components/MobileDrawers'
 import {
@@ -243,11 +236,7 @@ function ImageCreatorPage() {
   const picture = sanitizeProviderSelection(storedPicture)
   const [showHistory, setShowHistory] = useState(true)
   const [showMobileHistory, setShowMobileHistory] = useState(false)
-  const selection = resolveImageModelSelection(
-    imageModelGroups,
-    picture?.provider ?? '',
-    picture?.modelId ?? ''
-  )
+  const selection = resolveImageModelSelection(imageModelGroups, picture?.provider ?? '', picture?.modelId ?? '')
   const selectedProvider = selection?.provider ?? ''
   const selectedModel = selection?.model ?? ''
   const [selectedRatio, setSelectedRatio] = useState<string>('auto')
@@ -425,31 +414,19 @@ function ImageCreatorPage() {
     [imageModelGroups, providers]
   )
 
-  const headerRight = isSmallScreen ? (
-    <ActionIcon
-      variant="subtle"
-      color="gray"
-      size="md"
-      radius="lg"
-      onClick={() => setShowMobileHistory(true)}
-      className="controls"
-    >
-      <IconHistory size={20} />
-    </ActionIcon>
-  ) : (
-    <UnstyledButton
-      onClick={() => setShowHistory(!showHistory)}
-      className={`controls flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${showHistory ? 'bg-[var(--chatbox-background-tertiary)]' : 'bg-[var(--chatbox-background-secondary)]'}`}
-    >
-      <IconHistory size={18} className="text-[var(--chatbox-tint-secondary)]" />
-      <Text size="sm" className="text-[var(--chatbox-tint-secondary)]">
-        {t('History')}
-      </Text>
-    </UnstyledButton>
-  )
-
   return (
-    <Page title={t('Image Creator')} right={headerRight}>
+    <Page
+      title={t('Image Creator')}
+      left={<BackToRooms />}
+      right={
+        <ImageCreatorHeaderRight
+          isSmallScreen={isSmallScreen}
+          showHistory={showHistory}
+          onToggleHistory={() => setShowHistory(!showHistory)}
+          onShowMobileHistory={() => setShowMobileHistory(true)}
+        />
+      }
+    >
       <Flex flex={1} h="100%" className="overflow-hidden relative">
         {/* Main Content Area */}
         <Flex direction="column" flex={1} h="100%" className="overflow-hidden relative">
@@ -510,9 +487,7 @@ function ImageCreatorPage() {
           {/* Input Area */}
           <Box py="md" px="sm">
             <Stack gap="sm" maw={800} mx="auto">
-              {!currentRecord && welcomeCardMode !== 'none' && (
-                <ChatboxWelcomeCard mode={welcomeCardMode} />
-              )}
+              {!currentRecord && welcomeCardMode !== 'none' && <ChatboxWelcomeCard mode={welcomeCardMode} />}
 
               <ReferenceImagesPreview
                 images={referenceImages}

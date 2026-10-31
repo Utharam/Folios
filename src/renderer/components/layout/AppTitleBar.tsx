@@ -54,13 +54,7 @@ export function AppTitleBar() {
         ps={needRoomForMacWindowControls ? MAC_WINDOW_CONTROLS_WIDTH : 'md'}
         className="flex-none box-border"
       >
-        <Flex
-          align="center"
-          gap="xs"
-          miw={0}
-          className="controls cursor-pointer"
-          onClick={() => navigate({ to: '/about' })}
-        >
+        <Flex align="center" gap="xs" miw={0} className="controls cursor-pointer" onClick={() => navigate({ to: '/' })}>
           <Image src={icon} w={18} h={18} />
           <Text span fz={14} fw={600} lh="20px" c="chatbox-primary" truncate>
             Chatbox
