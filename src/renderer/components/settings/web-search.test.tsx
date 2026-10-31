@@ -86,7 +86,7 @@ vi.mock('@/stores/settingsStore', () => ({
     ),
 }))
 
-import { RouteComponent } from './web-search'
+import { RouteComponent } from '@/routes/settings/web-search'
 
 function renderPage() {
   return render(
